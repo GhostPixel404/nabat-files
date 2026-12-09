@@ -143,6 +143,7 @@ function caseAnswer(app, q) {
 function queueAnswer(role) {
   const latest = [...DB.reviewsByApp.values()].map(l => l[0]).filter(r => r.review_status !== "Resolved — no further action");
   const list = role ? latest.filter(r => r.next_owner === role) : latest;
+  if (FILES.R01.problem) return `<p>I couldn't read the reviews, so I can't say what is waiting. ${esc(FILES.R01.problem)}</p>`;
   if (!DB.reviews.length) return `<p>No reviews have been recorded yet, so nothing has been handed over.</p>${R.references([R.fileLink("R01")])}`;
   if (!list.length) return `<p>Nothing is waiting${role ? ` for the <b>${esc(role)}</b>` : ""}: no open review names ${role ? "that role" : "a next owner"} as the next owner.</p>${R.references([R.fileLink("R01")])}`;
   return `<p>${list.length} application(s) waiting${role ? ` for the <b>${esc(role)}</b>` : ""} (latest review per application, excluding resolved):</p>

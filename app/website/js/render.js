@@ -7,7 +7,7 @@ import { CONCEPTS, GROUPS } from "./fields.js";
 export const refLink = r => r.doc
   ? `<a href="${esc(pdfUrl(r.doc, r.page))}" target="_blank" rel="noopener">${esc(r.label)}, p. ${esc(r.page)}</a>`
   : `<span class="muted">${esc(r.label)}</span>`;
-export const fileLink = (key, extra = "") => `<a href="${esc(fileUrl(FILES[key].path))}" target="_blank" rel="noopener">${esc(FILES[key].path.split("/").pop())}</a>${extra ? ` <span class="muted">${esc(extra)}</span>` : ""}`;
+export const fileLink = (key, extra = "") => `<a href="${esc(fileUrl(FILES[key].path))}" target="_blank" rel="noopener">${esc(FILES[key].label || FILES[key].path.split("/").pop())}</a>${extra ? ` <span class="muted">${esc(extra)}</span>` : ""}`;
 export const badge = cat => `<span class="badge b-${cat.toLowerCase()}">${esc(CATEGORY[cat]?.label || cat)}</span>`;
 export const caseLink = id => `<a href="#/case/${esc(id)}">${esc(id)}</a>`;
 
@@ -73,7 +73,7 @@ export function reviewsBlock(app, { withForm = false, canWrite = false } = {}) {
   const latest = list[0];
   const rows = list.map(r => `<tr><td>${esc(r.recorded_at)}</td><td>${esc(r.reviewer_name)}<div class="muted small">${esc(r.reviewer_role)}</div></td><td>${esc(r.review_status)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.related_checks || "—")}</td><td><b>${esc(r.next_owner || "—")}</b><div class="small">${esc(r.next_action || "")}</div></td></tr>`).join("");
   return `<div class="card" id="reviews"><div class="card-title">Staff reviews</div>
-    ${latest ? `<div class="handover">Current handover: <b>${esc(latest.next_owner || "—")}</b> · ${esc(latest.review_status)} · ${esc(latest.next_action || "")} <span class="muted small">(from ${esc(latest.reviewer_name)}, ${esc(latest.recorded_at)})</span></div>` : `<p class="muted">No reviews recorded yet.</p>`}
+    ${latest ? `<div class="handover">Current handover: <b>${esc(latest.next_owner || "—")}</b> · ${esc(latest.review_status)} · ${esc(latest.next_action || "")} <span class="muted small">(from ${esc(latest.reviewer_name)}, ${esc(latest.recorded_at)})</span></div>` : `<p class="muted">${FILES.R01.problem ? "The reviews couldn't be loaded." : "No reviews recorded yet."}</p>`}
     ${list.length ? `<table class="t"><thead><tr><th>Recorded</th><th>Reviewer</th><th>Status</th><th>Note</th><th>Checks</th><th>Next owner / action</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
     ${withForm ? reviewForm(app, canWrite) : `<a class="btn" href="#/case/${esc(app.application_id)}/review">Record a review</a>`}
     ${references([fileLink("R01", `application_id ${app.application_id}`)])}</div>`;
@@ -84,10 +84,11 @@ export function reviewForm(app, canWrite) {
   const checks = [...new Set(res.items.filter(i => !["NOT_CHECKED"].includes(i.category)).map(i => i.code))];
   const roles = ["Service officer", "Relationship manager", "Compliance officer", "Senior compliance officer", "Onboarding operations team leader"];
   const statuses = ["Open — action needed", "Waiting for applicant", "Handed to next owner", "Resolved — no further action"];
+  if (!canWrite && FILES.R01.problem) return `<div class="notice">${esc(FILES.R01.problem)}</div>`;
   if (!canWrite) return `<div class="notice">Recording reviews needs the local server. Start it with <b>Start Nabat.command</b> (Mac) or <b>Start Nabat.bat</b> (Windows) in the website folder, then reload. (On static hosting such as GitHub Pages, reviews can be read but not written.)</div>`;
   return `<form class="review-form" data-app="${esc(app.application_id)}" data-applicant="${esc(app.applicant_id)}">
     <div class="card-title">Record a review</div>
-    <div class="muted small">Reviews are added to Reviews/application_reviews.csv. Earlier reviews are never changed or deleted; to correct one, add a new review.</div>
+    <div class="muted small">Reviews are added to ${esc(FILES.R01.savedTo || "Reviews/application_reviews.csv")}. Earlier reviews are never changed or deleted; to correct one, add a new review.</div>
     <div class="grid2">
       <label>Your name<input name="reviewer_name" required minlength="2" maxlength="80" autocomplete="name"></label>
       <label>Your role<select name="reviewer_role" required>${roles.map(r => `<option>${esc(r)}</option>`).join("")}</select></label>

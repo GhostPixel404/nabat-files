@@ -21,7 +21,7 @@ export const DOCS = {
   D07: { file: "Docs/GhafBank_Doc07_EligibilityAndDocumentPolicy_Student.pdf", title: "Eligibility and document policy", status: "In effect" },
   D08: { file: "Docs/GhafBank_Doc08_PreApplicationForm_Student.pdf", title: "Pre-application form", status: "Form specification" },
 };
-export const fileUrl = p => `${ROOT}/${p}`;
+export const fileUrl = p => (p.startsWith("#") ? p : `${ROOT}/${p}`);   // "#/…" is a page of the app itself
 export const pdfUrl = (doc, page) => `${ROOT}/${DOCS[doc].file}${page ? `#page=${page}` : ""}`;
 
 export const DB = {};
@@ -75,15 +75,112 @@ export async function loadAll(onProgress = () => {}) {
 }
 
 export async function loadReviews() {
-  const t = await getText(FILES.R01.path, true);
-  DB.reviews = t ? parseCSV(t) : [];
+  try {
+    let rows;
+    if (await sharedConfig()) {
+      useSharedTable();
+      rows = await sharedSelect();
+    } else {
+      const t = await getText(FILES.R01.path, true);
+      rows = t ? parseCSV(t) : [];
+      REVIEWS.canWrite = viaServer;
+    }
+    REVIEWS.error = "";
+    setReviewRows(rows);
+  } catch (e) {
+    REVIEWS.canWrite = false;
+    REVIEWS.error = e.message;
+    FILES.R01.problem = `${e.message} Reviews can't be shown or saved until it can be reached; try reloading the page.`;
+    if (!DB.reviews) setReviewRows([]);       // keep what was already shown if a later refresh fails
+  }
+  return DB.reviews;
+}
+
+// ---------- Where reviews live ----------
+// - "file" (default): Reviews/application_reviews.csv. The local server adds reviews; static hosting only shows them.
+// - "shared": the Lovable Cloud table application_reviews, used when website/shared_reviews.json exists.
+//   The local app, the GitHub site and the Lovable app then all read and add the same reviews.
+//   The browser talks to the table directly with its publishable key, which is meant to be public:
+//   the table's own rules allow reading and adding reviews, never changing or deleting them.
+export const REVIEWS = { store: "file", canWrite: false, error: "", where: "Reviews/application_reviews.csv" };
+export const REVIEW_FIELDS = ["review_id", "recorded_at", "application_id", "applicant_id", "reviewer_name", "reviewer_role",
+  "review_status", "related_checks", "note", "next_owner", "next_action"];
+const SHARED_CONFIG_URL = new URL("../shared_reviews.json", import.meta.url).href;
+let viaServer = false;
+let shared;                       // undefined: not read yet; null: no shared table
+
+// The local server saves reviews in "file" mode. Call before loadAll().
+export function setReviewServer(server) { viaServer = !!(server && server.ok && server.writable); }
+
+function useSharedTable() {
+  Object.assign(REVIEWS, { store: "shared", canWrite: true, where: "the shared reviews table (Lovable Cloud)" });
+  Object.assign(FILES.R01, { path: "#/reviews", label: "application_reviews (shared Lovable Cloud table)", problem: "",
+    savedTo: "the shared reviews table, so they appear in the local app, on the GitHub site and in the Lovable app" });
+}
+
+async function sharedConfig() {
+  if (shared !== undefined) return shared;
+  shared = null;
+  let res;
+  try {
+    res = await fetch(SHARED_CONFIG_URL + "?t=" + Date.now(), { cache: "no-store" });
+  } catch {
+    return shared;
+  }
+  if (!res.ok) return shared;
+  const c = await res.json().catch(() => null);
+  const url = String(c?.url || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\/[^/\s]+$/.test(url) || !String(c?.key || "").trim()) {
+    throw new Error("website/shared_reviews.json is incomplete: it needs the table's address (url) and its publishable key (key).");
+  }
+  shared = { url, key: String(c.key).trim(), table: String(c.table || "application_reviews") };
+  return shared;
+}
+
+async function sharedFetch(path, opts = {}) {
+  const headers = { apikey: shared.key, ...(opts.headers || {}) };
+  if (shared.key.startsWith("eyJ")) headers.Authorization = `Bearer ${shared.key}`;   // older keys are JWTs and go here too
+  let res;
+  try {
+    res = await fetch(`${shared.url}/rest/v1/${path}`, { ...opts, headers, cache: "no-store" });
+  } catch {
+    throw new Error("Couldn't reach the shared reviews table. Check the internet connection.");
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const why = body?.message || body?.error || `HTTP ${res.status}`;
+    throw new Error(`The shared reviews table refused the request (${why}).`);
+  }
+  return body;
+}
+
+async function sharedSelect() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {              // the table service sends at most 1000 rows at a time
+    const page = await sharedFetch(`${encodeURIComponent(shared.table)}?select=${REVIEW_FIELDS.join(",")}&order=recorded_at.asc&offset=${from}&limit=1000`);
+    if (!Array.isArray(page)) throw new Error("The shared reviews table sent something unexpected.");
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
+const two = n => String(n).padStart(2, "0");
+// Shared rows carry a UTC timestamp; show it in this computer's time, in the same format as the reviews file.
+const localTime = v => {
+  const t = String(v ?? "");
+  if (!/T|Z|[+-]\d\d:?\d\d$/.test(t)) return t;
+  const d = new Date(t);
+  return isNaN(d) ? t : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+};
+
+function setReviewRows(rows) {
+  DB.reviews = rows.map(r => ({ ...Object.fromEntries(REVIEW_FIELDS.map(k => [k, r[k] == null ? "" : String(r[k])])), recorded_at: localTime(r.recorded_at) }));
   DB.reviewsByApp = new Map();
   for (const r of DB.reviews) {
     if (!DB.reviewsByApp.has(r.application_id)) DB.reviewsByApp.set(r.application_id, []);
     DB.reviewsByApp.get(r.application_id).push(r);
   }
   for (const list of DB.reviewsByApp.values()) list.sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
-  return DB.reviews;
 }
 
 // Is the local review server running? (Static hosting such as GitHub Pages has no server.)
@@ -95,7 +192,18 @@ export async function serverStatus() {
   } catch { return { ok: false }; }
 }
 
+// Adds a review where reviews live. The shared table fills in review_id and recorded_at itself.
 export async function saveReview(review) {
+  if (REVIEWS.store === "shared") {
+    const clean = Object.fromEntries(REVIEW_FIELDS.slice(2).map(k => [k, String(review[k] ?? "").replace(/\r\n?/g, "\n").trim()]));
+    const saved = await sharedFetch(encodeURIComponent(shared.table), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify(clean),
+    });
+    await loadReviews();
+    return { ...saved[0], recorded_at: localTime(saved[0]?.recorded_at) };
+  }
   const r = await fetch(`${ROOT}/api/reviews`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

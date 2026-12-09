@@ -1,5 +1,5 @@
 // Page routing and interaction.
-import { DB, FILES, DOCS, loadAll, serverStatus, saveReview, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
+import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
 import { checkInBrowser, browserSession, clearBrowserSession } from "./auth.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
@@ -110,7 +110,7 @@ function casePage(id, focusReview) {
     main().innerHTML = only || `<p>I couldn't find <b>${esc(id)}</b> in ${R.fileLink("H02")} or ${R.fileLink("P01")}.</p>`;
     return;
   }
-  main().innerHTML = R.fullCase(app, { withForm: true, canWrite: SERVER.ok && SERVER.writable, openGroups: ["business", "licence", "accounts", "countries", "sectors", "in", "out"] });
+  main().innerHTML = R.fullCase(app, { withForm: true, canWrite: REVIEWS.canWrite, openGroups: ["business", "licence", "accounts", "countries", "sectors", "in", "out"] });
   if (focusReview) document.getElementById("reviews")?.scrollIntoView({ block: "start" });
 }
 
@@ -123,10 +123,7 @@ async function onReviewSubmit(form) {
     review_status: fd.get("review_status"), next_owner: fd.get("next_owner") || "",
     related_checks: fd.getAll("related_checks").join("; "), note: (fd.get("note") || "").trim(), next_action: (fd.get("next_action") || "").trim(),
   };
-  const problems = [];
-  if (review.reviewer_name.length < 2) problems.push("Enter your name.");
-  if (review.note.length < 5) problems.push("Write a review note (at least 5 characters).");
-  if (review.review_status === "Handed to next owner" && !review.next_owner) problems.push("Choose the next owner when handing over.");
+  const problems = reviewProblems(review);
   if (problems.length) { err.hidden = false; err.textContent = problems.join(" "); return; }
   err.hidden = true;
   const btn = form.querySelector("button[type=submit]");
@@ -134,11 +131,31 @@ async function onReviewSubmit(form) {
   try {
     const saved = await saveReview(review);
     casePage(review.application_id, true);
-    toast(`Review ${saved.review_id} saved to Reviews/application_reviews.csv`);
+    toast(`Review ${saved.review_id} saved to ${REVIEWS.where}`);
   } catch (e) {
     err.hidden = false; err.textContent = e.message;
     btn.disabled = false; btn.textContent = "Save review";
   }
+}
+
+// The same checks as validate() in server.py and the shared table's own rules, so a problem shows before saving.
+const REVIEW_STATUSES = ["Open — action needed", "Waiting for applicant", "Handed to next owner", "Resolved — no further action"];
+function reviewProblems(r) {
+  const p = [];
+  const app = DB.appsById.get(r.application_id);
+  if (!app) p.push(`Application ${r.application_id || "(blank)"} is not in Data/applications.csv.`);
+  else if (app.applicant_id !== r.applicant_id) p.push("The applicant ID does not match this application in Data/applications.csv.");
+  if (r.reviewer_name.length < 2) p.push("Enter your name.");
+  else if (r.reviewer_name.length > 80) p.push("Your name must be at most 80 characters.");
+  if (!ROLES.includes(r.reviewer_role)) p.push("Choose a valid reviewer role.");
+  if (!REVIEW_STATUSES.includes(r.review_status)) p.push("Choose a valid review status.");
+  if (r.next_owner && !ROLES.includes(r.next_owner)) p.push("Choose a valid next owner.");
+  if (r.review_status === "Handed to next owner" && !r.next_owner) p.push("Choose the next owner when handing over.");
+  if (r.note.length < 5) p.push("Write a review note (at least 5 characters).");
+  else if (r.note.length > 4000) p.push("The review note must be at most 4000 characters.");
+  if (r.next_action.length > 300) p.push("The next action must be at most 300 characters.");
+  if (r.related_checks.length > 600) p.push("Tick fewer checks (at most 600 characters in all).");
+  return p;
 }
 
 // ---------- Reviews / handover ----------
@@ -148,7 +165,9 @@ function reviewsPage(params) {
   const open = latest.filter(r => r.review_status !== "Resolved — no further action");
   const mine = role ? open.filter(r => r.next_owner === role) : open;
   main().innerHTML = `<h1>Reviews and handover</h1>
-    <p class="lead">Every review staff record is saved in <b>Reviews/application_reviews.csv</b> (${R.fileLink("R01")}). Choose your role to see what has been handed to you.</p>
+    <p class="lead">${REVIEWS.store === "shared"
+      ? `Every review staff record is saved in the shared Lovable Cloud table <b>application_reviews</b>, so the local app, the GitHub site and the Lovable app all show the same reviews.`
+      : `Every review staff record is saved in <b>Reviews/application_reviews.csv</b> (${R.fileLink("R01")}).`} Choose your role to see what has been handed to you.</p>
     <form class="filters" id="rf"><label>My role <select name="role"><option value="">All roles</option>${ROLES.map(r => `<option ${r === role ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label></form>
     <h2>Waiting${role ? ` for ${esc(role)}` : ""} (${mine.length})</h2>
     ${mine.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Application</th><th>Next owner</th><th>Status</th><th>Next action</th><th>Latest note</th><th>From</th><th>Recorded</th></tr></thead><tbody>
@@ -236,14 +255,16 @@ function aboutPage() {
     Every answer is built from the files below; policy answers are word-for-word passages from the PDFs. Ghaf Bank is a fictional teaching bank and all records are synthetic.</p>
     <table class="t"><thead><tr><th>ID</th><th>File</th><th>Rows</th><th>Used for</th></tr></thead><tbody>
     ${[["P01", "Pre-application answers; precheck inputs"], ["H02", "Application values; precheck inputs; historical status"], ["H01", "Applicant summary and funnel stage"], ["H03", "Historical compliance findings (display and catch rate only)"], ["H04", "Aggregate fairness check only"], ["C01", "Country groups"], ["C02", "Industry status"]].map(([k, u]) => `<tr><td>${k}</td><td>${R.fileLink(k)}</td><td class="num">${DB.counts[k]}</td><td>${esc(u)}</td></tr>`).join("")}
-    <tr><td>R01</td><td>${R.fileLink("R01")}</td><td class="num">${DB.reviews.length}</td><td>Staff reviews (written by this app)</td></tr>
+    <tr><td>R01</td><td>${R.fileLink("R01")}</td><td class="num">${DB.reviews.length}</td><td>Staff reviews (${REVIEWS.store === "shared" ? "shared Lovable Cloud table" : "written by this app"})</td></tr>
     <tr><td>D01–D08</td><td>Docs/*.pdf → website/data/policy_pages.json</td><td class="num">${DB.policy.length} passages</td><td>Policy answers and rule references</td></tr></tbody></table>
     <h3>Limits</h3><ul>
       <li>Document pages are not in the files: readability, validity and the name on the trade licence are always “Not checked”.</li>
       <li>The sector mapping (form labels → industry list) is the app's interpretation and should be confirmed by staff.</li>
       <li>The exports are static: status is “as exported”, not live.</li>
-      <li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li></ul>
-    <p>Review server: <b>${SERVER.ok ? (SERVER.writable ? "running — reviews can be saved" : "running, but the Reviews folder is not writable") : "not running — reviews are read-only"}</b></p></div>`;
+      ${REVIEWS.store === "shared"
+        ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`
+        : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
+    <p>Reviews: <b>${esc(reviewState().long)}</b></p></div>`;
 }
 
 // ---------- Router ----------
@@ -346,15 +367,30 @@ $("#signout").addEventListener("click", async () => {
   }
 })();
 
+// What the sidebar and About page say about saving reviews.
+function reviewState() {
+  if (REVIEWS.store === "shared") {
+    return REVIEWS.canWrite
+      ? { short: "Reviews: shared, saving on", long: "shared Lovable Cloud table — reviews can be saved and every Nabat app sees them" }
+      : { short: "Reviews: shared table unreachable", long: `shared Lovable Cloud table — ${REVIEWS.error}` };
+  }
+  if (REVIEWS.canWrite) return { short: "Reviews: saving on", long: "saved on this computer in Reviews/application_reviews.csv" };
+  if (SERVER.ok) return { short: "Reviews: read-only", long: "the local server is running, but the Reviews folder is not writable" };
+  return { short: "Reviews: read-only", long: "no review server and no shared table — reviews can be read but not saved" };
+}
+
 async function openApp(user) {
   const status = $("#loading");
   $("#who-name").textContent = user;
   $("#who").hidden = false;
   try {
+    setReviewServer(SERVER);
     await loadAll(m => (status.textContent = m + "…"));
     allPrechecks();
-    $("#server").textContent = SERVER.ok && SERVER.writable ? "Reviews: saving on" : "Reviews: read-only";
-    $("#server").className = "server " + (SERVER.ok && SERVER.writable ? "on" : "off");
+    const rs = reviewState();
+    $("#server").textContent = rs.short;
+    $("#server").className = "server " + (REVIEWS.canWrite ? "on" : "off");
+    $("#server").title = rs.long;
     status.remove();
     window.addEventListener("hashchange", route);
     route();
