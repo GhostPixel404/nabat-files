@@ -1,5 +1,5 @@
 // Page routing and interaction.
-import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl, sharedSettings } from "./data.js";
+import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
 import { checkInBrowser, browserSession, clearBrowserSession } from "./auth.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
@@ -12,6 +12,9 @@ import { renderEvidence } from "./evidence.js";
 const $ = s => document.querySelector(s);
 const main = () => $("#main");
 let SERVER = { ok: false };
+// Without the local server (the GitHub site), wording help uses the route in the published Lovable app, which holds
+// the Gemini key on its server (LOVABLE_GUIDE_HOSTED.md, Step 10). Change this line if the app's address changes.
+const LOVABLE_APP = "https://nabat-operations-compliance.hult-edu.lovable.app";
 const chatLog = [];  // {who, html}
 
 const INTRO = `Ask me about an application (for example <b>APN-0018</b>), a specific detail, the applications that need attention, or a policy question.
@@ -279,7 +282,7 @@ function aboutPage() {
       <li>Document pages are not in the files: readability, validity and the name on the trade licence are always “Not checked”.</li>
       <li>The sector mapping (form labels → industry list) is the app's interpretation and should be confirmed by staff.</li>
       <li>The exports are static: status is “as exported”, not live.</li>
-      <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "Nabat's Lovable Cloud function (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files. On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, Nabat's Lovable Cloud function with the GEMINI_API_KEY secret."}</li>
+      <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "the Lovable app's server (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files. On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, the wording-help route in the published Lovable app."}</li>
       ${REVIEWS.store === "shared"
         ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`
         : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
@@ -408,8 +411,7 @@ async function openApp(user) {
     setWordingHelp(SERVER.ok ? SERVER.wordingHelp : null);
     await loadAll(m => (status.textContent = m + "…"));
     allPrechecks();
-    // No local server (the GitHub site): wording help, if any, comes from Nabat's Lovable Cloud function.
-    if (!SERVER.ok) await connectHostedHelp(await sharedSettings().catch(() => null));
+    if (!SERVER.ok) await connectHostedHelp({ url: LOVABLE_APP });
     const rs = reviewState();
     $("#server").textContent = rs.short;
     $("#server").className = "server " + (REVIEWS.canWrite ? "on" : "off");

@@ -177,15 +177,16 @@ export function fromIntent(intent, original) {
   return { problem: "unknown question type" };
 }
 
-// Uses Nabat's Lovable Cloud function (the GitHub site and the Lovable app). settings: the Lovable Cloud project's
-// address and publishable key, the same ones the reviews table uses. Asks the function whether it is set up
-// (no Gemini call); if not, or if it can't be reached, wording help stays off.
+// Uses the wording-help function at another address (the GitHub site and the Lovable app). settings.url: the address
+// that serves /functions/v1/nabat-wording-help (a Lovable Cloud project, or the Lovable app's own server route);
+// settings.key: a publishable key, sent as apikey if given. Asks the function whether it is set up (no Gemini call);
+// if not, or if it can't be reached, wording help stays off.
 export async function connectHostedHelp(settings) {
   setWordingHelp(null);
   VIA = { kind: "server" };
   const url = String(settings?.url || "").trim().replace(/\/+$/, ""), key = String(settings?.key || "").trim();
-  if (!/^https?:\/\/[^/\s]+$/.test(url) || !key) return STATUS;
-  const headers = { apikey: key };
+  if (!/^https?:\/\/[^/\s]+$/.test(url)) return STATUS;
+  const headers = key ? { apikey: key } : {};
   if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;   // older keys are JWTs and go here too
   VIA = { kind: "hosted", endpoint: `${url}/functions/v1/${HOSTED_FUNCTION}`, headers };
   try {
