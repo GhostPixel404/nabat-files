@@ -110,7 +110,7 @@ export function precheck(app) {
     out.items.push({ category, code, title, evidence, refs: refs.map(r => REF[r]), next, owner });
 
   if (!p) {
-    add("NOT_CHECKED", "NO_DATA", "No declared answers to check yet", [{ label: "applications.csv · application_status", value: app.application_status || "blank" }], ["data"], "Nothing to check until the applicant fills in the form or sends the application.", "Relationship manager");
+    add("NOT_CHECKED", "NO_DATA", "No declared answers to check yet", [{ label: "applications.csv · accounts_applied_for", value: "blank" }, { label: "preapplication_forms.csv · q2_4_country_incorporated / q4_1_account_wanted", value: "blank" }], ["data"], "Nothing to check until the applicant fills in the form or sends the application.", "Relationship manager");
     return finish(out);
   }
 

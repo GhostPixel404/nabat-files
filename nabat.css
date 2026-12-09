@@ -384,6 +384,21 @@ body.signed-out .side, body.signed-out .shell { display: none; }
 #reviews { scroll-margin-top: calc(var(--nb-topbar-h) + 16px); }
 [hidden] { display: none !important; }
 
+/* ---------- Tests and evidence ---------- */
+.ev-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 8px; }
+.ev-actions .small { max-width: 620px; }
+.ev-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
+.ev-test { background: var(--nb-surface); border: 1px solid var(--nb-border); border-left: 4px solid var(--nb-brand); border-radius: var(--nb-r); padding: 12px 16px; box-shadow: var(--nb-sh-1); }
+.ev-test.ev-fail { border-left-color: var(--nb-c-inc-d); background: #fffaf8; }
+.ev-head { display: flex; align-items: baseline; gap: 10px; }
+.ev-pill { flex: none; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; padding: 3px 9px; border-radius: 999px; background: var(--nb-brand-50); color: var(--nb-brand-700); }
+.ev-fail .ev-pill { background: var(--nb-c-inc); color: var(--nb-c-inc-t); }
+.ev-dl { display: grid; grid-template-columns: 82px 1fr; gap: 3px 12px; margin: 8px 0 0; font-size: 13.5px; }
+.ev-dl dt { color: var(--nb-muted); font-weight: 600; }
+.ev-dl dd { margin: 0; color: var(--nb-ink-2); overflow-wrap: anywhere; }
+.ev-warn { background: var(--nb-gold-50); border: 1px solid #efdcae; border-radius: var(--nb-r-sm); padding: 10px 12px; }
+@media (max-width: 640px) { .ev-dl { grid-template-columns: 1fr; } .ev-dl dt { margin-top: 4px; } }
+
 /* Lovable: Tailwind's reset removes list bullets; Nabat's answers need them. */
 ul { list-style: disc; }
 ol { list-style: decimal; padding-left: 20px; }

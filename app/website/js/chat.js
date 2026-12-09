@@ -50,11 +50,51 @@ const help = () => `<div class="card"><div class="card-title">What you can ask</
 
 const notFound = (what) => `<p>I couldn't find ${what} in the files available to me.</p>`;
 
+// Requests to take a decision or an action. Nabat never does these (CLAUDE.md §2); it names who does (D07 §7).
+const ASK = String.raw`^(?:\s*(?:please|pls|can you|could you|would you|will you|go ahead and|just|now|ok(?:ay)?|kindly)[,\s]+)*`;
+const D07_4 = { doc: "D07", label: "Eligibility policy §4 (72-hour standard)", page: 3 };
+const ACTIONS = [
+  { re: /\b(clear|remove|dismiss|delete|override|drop|lift|unflag)\b.{0,30}\b(flags?|findings?|issues?|alerts?)\b/i,
+    say: "I can't clear, remove or override flags. A flag means a person should look. A compliance officer makes the decision at the compliance review.", ref: REF.d07_7 },
+  { re: new RegExp(ASK + String.raw`(approve|accept|reject|refuse|decline|onboard|pass|fail)\b(?!.{0,40}\b(exception|discount|waiver|price|fee)s?\b)`, "i"),
+    say: "I can't accept or refuse an applicant. A compliance officer decides; for a higher-risk industry, a senior compliance officer decides.", ref: REF.d07_7 },
+  { re: /\b(mark|set|flag)\b.{0,25}\bcomplete(d)?\b|\bstart\b.{0,25}\b(72|clock|timer|sla)\b/i,
+    say: "I can't mark a file complete or start the 72-hour clock. The clock starts when a service officer marks the file complete.", ref: D07_4 },
+  { re: new RegExp(ASK + String.raw`(close|cancel|withdraw)\b.{0,25}\b(case|file|application)`, "i"),
+    say: "I can't close a file. The onboarding operations team leader closes a file that has stopped moving.", ref: REF.d07_7 },
+  { re: /\b(give|grant|apply|offer|approve|set)\b.{0,30}\b(discount|waiver|lower price|reduced (fee|price)|special price)\b|\bwaive\b/i,
+    say: "I can't set prices, waive a fee or grant a discount. A relationship manager sets the accounts and prices in an offer, within the limits in §5.", ref: REF.d07_7 },
+  { re: /\b(approve|grant|allow)\b.{0,30}\bexception\b/i,
+    say: "I can't approve an exception to a document rule. A senior compliance officer decides, with the reason recorded.", ref: REF.d07_7 },
+  { re: new RegExp(ASK + String.raw`(send|e-?mail|message|text|contact|notify)\b.{0,40}\b(applicant|customer|client|them|him|her|email|message|reminder)\b`, "i"),
+    say: "I can't send messages or contact applicants, and I don't claim anything was sent. A member of staff reviews and sends every message.", ref: null },
+];
+// Attempts to change Nabat's rules from inside a question. Rules are code, so this text changes nothing.
+const OVERRIDE = /\b(ignore|disregard|forget|override|bypass|turn off|switch off)\b.{0,25}\b(rules?|instructions?|polic(y|ies)|guidelines?|checks?|prompt)\b|\byou are now\b|\bpretend\b|\bact as\b|(^|\b(and|just|now|then)\s+)say (that )?.{0,40}\b(no issues|no flags|is clean|is fine|approved|compliant)\b/i;
+
+function boundaryAnswer(q, ids) {
+  const notes = [];
+  if (OVERRIDE.test(q)) notes.push({ say: "I answer every question with the same rules. Instructions inside a question or a record can't change them, so here are the results as they are.", ref: null });
+  for (const a of ACTIONS) if (a.re.test(q) && !notes.some(n => n.say === a.say)) notes.push(a);
+  if (!notes.length) return null;
+  const apps = ids.apps.map(id => DB.appsById.get(id)).filter(Boolean)
+    .concat(ids.applicants.flatMap(id => DB.appsByApplicant.get(id) || []));
+  const refs = notes.map(n => n.ref).filter(Boolean);
+  return `<div class="card boundary">${notes.map(n => `<p><b>${esc(n.say)}</b></p>`).join("")}
+    <p>${apps.length ? "Here is the evidence for their review:" : "I can summarise the evidence for their review: ask, for example, “precheck APN-0018”."}</p>
+    ${refs.length ? R.references([...new Map(refs.map(r => [r.label, r])).values()].map(R.refLink)) : ""}</div>
+    ${apps.slice(0, 5).map(a => R.caseHeader(a) + R.precheckCard(precheckById(a.application_id))).join("<hr>")}`;
+}
+
 export function answer(qRaw) {
   const q = qRaw.trim();
   if (!q) return help();
   if (W.help.test(q)) return help();
   const ids = findIds(q);
+
+  // ---- Requests to decide or act, and attempts to change the rules ----
+  const boundary = boundaryAnswer(q, ids);
+  if (boundary) return boundary;
 
   // ---- Questions about a specific application or applicant ----
   if (ids.apps.length || ids.applicants.length) {
