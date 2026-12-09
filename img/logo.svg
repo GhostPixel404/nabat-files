@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nabat">
+  <defs>
+    <linearGradient id="nb-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17775C"/>
+      <stop offset="1" stop-color="#0A3A2E"/>
+    </linearGradient>
+    <linearGradient id="nb-gold" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#C99A3C"/>
+      <stop offset="1" stop-color="#F0D58C"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#nb-bg)"/>
+  <path d="M8 48 Q32 42 56 48" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M32 47 C32 39 31.6 33 32 27" fill="none" stroke="#F6EFD9" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M31.4 33.5 C24.5 34.2 18 30 16.8 21.6 C24.2 20.4 30.8 25.2 31.4 33.5 Z" fill="#E8F2EC"/>
+  <path d="M32.4 28.5 C32.6 19 39.2 12.2 49.2 11.6 C49.6 21.4 42.6 28.2 32.4 28.5 Z" fill="url(#nb-gold)"/>
+  <path d="M35.8 24.6 C38.8 21 42 18 45.6 15.4" fill="none" stroke="#0A3A2E" stroke-opacity=".28" stroke-width="1.4" stroke-linecap="round"/>
+</svg>

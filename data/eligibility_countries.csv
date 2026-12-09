@@ -1,0 +1,205 @@
+﻿country,code,group,open_account,receive_payments_from,send_payments_to,basis
+Afghanistan,AF,D,No,No,No,Correspondent banks do not process payments
+Albania,AL,B,No,Yes,Yes,Standard
+Algeria,DZ,B,No,Yes,Yes,Standard
+Andorra,AD,B,No,Yes,Yes,Standard
+Angola,AO,C,No,No,Yes,FATF increased monitoring
+Antigua and Barbuda,AG,B,No,Yes,Yes,Standard
+Argentina,AR,B,No,Yes,Yes,Standard
+Armenia,AM,B,No,Yes,Yes,Standard
+Australia,AU,A,Yes,Yes,Yes,Company register Ghaf can check
+Austria,AT,A,Yes,Yes,Yes,Company register Ghaf can check
+Azerbaijan,AZ,B,No,Yes,Yes,Standard
+Bahamas,BS,B,No,Yes,Yes,Standard
+Bahrain,BH,A,Yes,Yes,Yes,Company register Ghaf can check
+Bangladesh,BD,B,No,Yes,Yes,Standard
+Barbados,BB,B,No,Yes,Yes,Standard
+Belarus,BY,B,No,Yes,Yes,Standard
+Belgium,BE,A,Yes,Yes,Yes,Company register Ghaf can check
+Belize,BZ,B,No,Yes,Yes,Standard
+Benin,BJ,B,No,Yes,Yes,Standard
+Bermuda,BM,B,No,Yes,Yes,Standard
+Bhutan,BT,B,No,Yes,Yes,Standard
+Bolivia,BO,C,No,No,Yes,FATF increased monitoring
+Bosnia and Herzegovina,BA,C,No,No,Yes,FATF increased monitoring
+Botswana,BW,B,No,Yes,Yes,Standard
+Brazil,BR,A,Yes,Yes,Yes,Company register Ghaf can check
+British Virgin Islands,VG,C,No,No,Yes,FATF increased monitoring
+Brunei,BN,B,No,Yes,Yes,Standard
+Bulgaria,BG,A,Yes,Yes,Yes,Company register Ghaf can check
+Burkina Faso,BF,B,No,Yes,Yes,Standard
+Burundi,BI,B,No,Yes,Yes,Standard
+Cabo Verde,CV,B,No,Yes,Yes,Standard
+Cambodia,KH,B,No,Yes,Yes,Standard
+Cameroon,CM,C,No,No,Yes,FATF increased monitoring
+Canada,CA,A,Yes,Yes,Yes,Company register Ghaf can check
+Cayman Islands,KY,B,No,Yes,Yes,Standard
+Central African Republic,CF,B,No,Yes,Yes,Standard
+Chad,TD,B,No,Yes,Yes,Standard
+Chile,CL,B,No,Yes,Yes,Standard
+China,CN,A,Yes,Yes,Yes,Company register Ghaf can check
+Colombia,CO,B,No,Yes,Yes,Standard
+Comoros,KM,B,No,Yes,Yes,Standard
+Congo,CG,B,No,Yes,Yes,Standard
+Costa Rica,CR,B,No,Yes,Yes,Standard
+Croatia,HR,A,Yes,Yes,Yes,Company register Ghaf can check
+Cuba,CU,D,No,No,No,Correspondent banks do not process payments
+Cyprus,CY,A,Yes,Yes,Yes,Company register Ghaf can check
+Czechia,CZ,A,Yes,Yes,Yes,Company register Ghaf can check
+Côte d'Ivoire,CI,B,No,Yes,Yes,Standard
+Democratic Republic of the Congo,CD,B,No,Yes,Yes,Standard
+Denmark,DK,A,Yes,Yes,Yes,Company register Ghaf can check
+Djibouti,DJ,B,No,Yes,Yes,Standard
+Dominica,DM,B,No,Yes,Yes,Standard
+Dominican Republic,DO,B,No,Yes,Yes,Standard
+Ecuador,EC,B,No,Yes,Yes,Standard
+Egypt,EG,A,Yes,Yes,Yes,Company register Ghaf can check
+El Salvador,SV,B,No,Yes,Yes,Standard
+Equatorial Guinea,GQ,B,No,Yes,Yes,Standard
+Eritrea,ER,B,No,Yes,Yes,Standard
+Estonia,EE,A,Yes,Yes,Yes,Company register Ghaf can check
+Eswatini,SZ,B,No,Yes,Yes,Standard
+Ethiopia,ET,B,No,Yes,Yes,Standard
+Fiji,FJ,B,No,Yes,Yes,Standard
+Finland,FI,A,Yes,Yes,Yes,Company register Ghaf can check
+France,FR,A,Yes,Yes,Yes,Company register Ghaf can check
+Gabon,GA,B,No,Yes,Yes,Standard
+Gambia,GM,B,No,Yes,Yes,Standard
+Georgia,GE,B,No,Yes,Yes,Standard
+Germany,DE,A,Yes,Yes,Yes,Company register Ghaf can check
+Ghana,GH,B,No,Yes,Yes,Standard
+Gibraltar,GI,B,No,Yes,Yes,Standard
+Greece,GR,A,Yes,Yes,Yes,Company register Ghaf can check
+Grenada,GD,B,No,Yes,Yes,Standard
+Guatemala,GT,B,No,Yes,Yes,Standard
+Guernsey,GG,B,No,Yes,Yes,Standard
+Guinea,GN,B,No,Yes,Yes,Standard
+Guinea-Bissau,GW,B,No,Yes,Yes,Standard
+Guyana,GY,B,No,Yes,Yes,Standard
+Haiti,HT,C,No,No,Yes,FATF increased monitoring
+Holy See,VA,B,No,Yes,Yes,Standard
+Honduras,HN,B,No,Yes,Yes,Standard
+Hong Kong,HK,A,Yes,Yes,Yes,Company register Ghaf can check
+Hungary,HU,A,Yes,Yes,Yes,Company register Ghaf can check
+Iceland,IS,A,Yes,Yes,Yes,Company register Ghaf can check
+India,IN,A,Yes,Yes,Yes,Company register Ghaf can check
+Indonesia,ID,A,Yes,Yes,Yes,Company register Ghaf can check
+Iran,IR,D,No,No,No,FATF call for action
+Iraq,IQ,C,No,No,Yes,FATF increased monitoring
+Ireland,IE,A,Yes,Yes,Yes,Company register Ghaf can check
+Isle of Man,IM,B,No,Yes,Yes,Standard
+Israel,IL,B,No,Yes,Yes,Standard
+Italy,IT,A,Yes,Yes,Yes,Company register Ghaf can check
+Jamaica,JM,B,No,Yes,Yes,Standard
+Japan,JP,A,Yes,Yes,Yes,Company register Ghaf can check
+Jersey,JE,B,No,Yes,Yes,Standard
+Jordan,JO,A,Yes,Yes,Yes,Company register Ghaf can check
+Kazakhstan,KZ,B,No,Yes,Yes,Standard
+Kenya,KE,C,No,No,Yes,FATF increased monitoring
+Kiribati,KI,B,No,Yes,Yes,Standard
+Kuwait,KW,A,Yes,Yes,Yes,Gulf Cooperation Council state; FATF increased monitoring; senior compliance officer approves each new account
+Kyrgyzstan,KG,B,No,Yes,Yes,Standard
+Laos,LA,C,No,No,Yes,FATF increased monitoring
+Latvia,LV,A,Yes,Yes,Yes,Company register Ghaf can check
+Lebanon,LB,C,No,No,Yes,FATF increased monitoring
+Lesotho,LS,B,No,Yes,Yes,Standard
+Liberia,LR,B,No,Yes,Yes,Standard
+Libya,LY,D,No,No,No,Correspondent banks do not process payments
+Liechtenstein,LI,A,Yes,Yes,Yes,Company register Ghaf can check
+Lithuania,LT,A,Yes,Yes,Yes,Company register Ghaf can check
+Luxembourg,LU,A,Yes,Yes,Yes,Company register Ghaf can check
+Macao,MO,B,No,Yes,Yes,Standard
+Madagascar,MG,B,No,Yes,Yes,Standard
+Malawi,MW,B,No,Yes,Yes,Standard
+Malaysia,MY,A,Yes,Yes,Yes,Company register Ghaf can check
+Maldives,MV,B,No,Yes,Yes,Standard
+Mali,ML,B,No,Yes,Yes,Standard
+Malta,MT,A,Yes,Yes,Yes,Company register Ghaf can check
+Marshall Islands,MH,B,No,Yes,Yes,Standard
+Mauritania,MR,B,No,Yes,Yes,Standard
+Mauritius,MU,B,No,Yes,Yes,Standard
+Mexico,MX,B,No,Yes,Yes,Standard
+Micronesia,FM,B,No,Yes,Yes,Standard
+Moldova,MD,B,No,Yes,Yes,Standard
+Monaco,MC,B,No,Yes,Yes,Standard
+Mongolia,MN,B,No,Yes,Yes,Standard
+Montenegro,ME,B,No,Yes,Yes,Standard
+Morocco,MA,A,Yes,Yes,Yes,Company register Ghaf can check
+Mozambique,MZ,B,No,Yes,Yes,Standard
+Myanmar,MM,D,No,No,No,FATF call for action
+Namibia,NA,B,No,Yes,Yes,Standard
+Nauru,NR,B,No,Yes,Yes,Standard
+Nepal,NP,C,No,No,Yes,FATF increased monitoring
+Netherlands,NL,A,Yes,Yes,Yes,Company register Ghaf can check
+New Zealand,NZ,A,Yes,Yes,Yes,Company register Ghaf can check
+Nicaragua,NI,B,No,Yes,Yes,Standard
+Niger,NE,B,No,Yes,Yes,Standard
+Nigeria,NG,B,No,Yes,Yes,Standard
+North Korea,KP,D,No,No,No,FATF call for action
+North Macedonia,MK,B,No,Yes,Yes,Standard
+Norway,NO,A,Yes,Yes,Yes,Company register Ghaf can check
+Oman,OM,A,Yes,Yes,Yes,Company register Ghaf can check
+Pakistan,PK,B,No,Yes,Yes,Standard
+Palau,PW,B,No,Yes,Yes,Standard
+Palestine,PS,B,No,Yes,Yes,Standard
+Panama,PA,B,No,Yes,Yes,Standard
+Papua New Guinea,PG,C,No,No,Yes,FATF increased monitoring
+Paraguay,PY,B,No,Yes,Yes,Standard
+Peru,PE,B,No,Yes,Yes,Standard
+Philippines,PH,B,No,Yes,Yes,Standard
+Poland,PL,A,Yes,Yes,Yes,Company register Ghaf can check
+Portugal,PT,A,Yes,Yes,Yes,Company register Ghaf can check
+Qatar,QA,A,Yes,Yes,Yes,Company register Ghaf can check
+Romania,RO,A,Yes,Yes,Yes,Company register Ghaf can check
+Russia,RU,B,No,Yes,Yes,Standard
+Rwanda,RW,B,No,Yes,Yes,Standard
+Saint Kitts and Nevis,KN,B,No,Yes,Yes,Standard
+Saint Lucia,LC,B,No,Yes,Yes,Standard
+Saint Vincent and the Grenadines,VC,B,No,Yes,Yes,Standard
+Samoa,WS,B,No,Yes,Yes,Standard
+San Marino,SM,B,No,Yes,Yes,Standard
+Sao Tome and Principe,ST,B,No,Yes,Yes,Standard
+Saudi Arabia,SA,A,Yes,Yes,Yes,Company register Ghaf can check
+Senegal,SN,B,No,Yes,Yes,Standard
+Serbia,RS,B,No,Yes,Yes,Standard
+Seychelles,SC,B,No,Yes,Yes,Standard
+Sierra Leone,SL,B,No,Yes,Yes,Standard
+Singapore,SG,A,Yes,Yes,Yes,Company register Ghaf can check
+Slovakia,SK,A,Yes,Yes,Yes,Company register Ghaf can check
+Slovenia,SI,A,Yes,Yes,Yes,Company register Ghaf can check
+Solomon Islands,SB,B,No,Yes,Yes,Standard
+Somalia,SO,D,No,No,No,Correspondent banks do not process payments
+South Africa,ZA,A,Yes,Yes,Yes,Company register Ghaf can check
+South Korea,KR,A,Yes,Yes,Yes,Company register Ghaf can check
+South Sudan,SS,D,No,No,No,Correspondent banks do not process payments
+Spain,ES,A,Yes,Yes,Yes,Company register Ghaf can check
+Sri Lanka,LK,B,No,Yes,Yes,Standard
+Sudan,SD,D,No,No,No,Correspondent banks do not process payments
+Suriname,SR,B,No,Yes,Yes,Standard
+Sweden,SE,A,Yes,Yes,Yes,Company register Ghaf can check
+Switzerland,CH,A,Yes,Yes,Yes,Company register Ghaf can check
+Syria,SY,D,No,No,No,Correspondent banks do not process payments
+Tajikistan,TJ,B,No,Yes,Yes,Standard
+Tanzania,TZ,B,No,Yes,Yes,Standard
+Thailand,TH,B,No,Yes,Yes,Standard
+Timor-Leste,TL,B,No,Yes,Yes,Standard
+Togo,TG,B,No,Yes,Yes,Standard
+Tonga,TO,B,No,Yes,Yes,Standard
+Trinidad and Tobago,TT,B,No,Yes,Yes,Standard
+Tunisia,TN,B,No,Yes,Yes,Standard
+Turkey,TR,A,Yes,Yes,Yes,Company register Ghaf can check
+Turkmenistan,TM,B,No,Yes,Yes,Standard
+Tuvalu,TV,B,No,Yes,Yes,Standard
+Uganda,UG,B,No,Yes,Yes,Standard
+Ukraine,UA,B,No,Yes,Yes,Standard
+United Arab Emirates,AE,A,Yes,Yes,Yes,Company register Ghaf can check
+United Kingdom,GB,A,Yes,Yes,Yes,Company register Ghaf can check
+United States,US,A,Yes,Yes,Yes,Company register Ghaf can check
+Uruguay,UY,B,No,Yes,Yes,Standard
+Uzbekistan,UZ,B,No,Yes,Yes,Standard
+Vanuatu,VU,B,No,Yes,Yes,Standard
+Venezuela,VE,C,No,No,Yes,FATF increased monitoring
+Vietnam,VN,C,No,No,Yes,FATF increased monitoring
+Yemen,YE,D,No,No,No,Correspondent banks do not process payments
+Zambia,ZM,B,No,Yes,Yes,Standard
+Zimbabwe,ZW,B,No,Yes,Yes,Standard

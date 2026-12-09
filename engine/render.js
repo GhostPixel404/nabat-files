@@ -1,0 +1,220 @@
+// Nabat engine: copied from the local Nabat website by Lovable/build_upload_folder.py and served from GitHub Pages.
+// The Lovable app loads it at startup. Do not edit it here: rebuild and publish again.
+// HTML builders. Every value from a file goes through esc().
+import { DB, FILES, DOCS, pdfUrl, fileUrl } from "./data.js";
+import { esc, show, aed, fmtNum, num } from "./util.js";
+import { CATEGORY, LANES, precheckById, precheck } from "./rules.js";
+import { CONCEPTS, GROUPS } from "./fields.js";
+
+export const refLink = r => r.doc
+  ? `<a href="${esc(pdfUrl(r.doc, r.page))}" target="_blank" rel="noopener">${esc(r.label)}, p. ${esc(r.page)}</a>`
+  : `<span class="muted">${esc(r.label)}</span>`;
+export const fileLink = (key, extra = "") => `<a href="${esc(fileUrl(FILES[key].path))}" target="_blank" rel="noopener">${esc(FILES[key].label || FILES[key].path.split("/").pop())}</a>${extra ? ` <span class="muted">${esc(extra)}</span>` : ""}`;
+export const badge = cat => `<span class="badge b-${cat.toLowerCase()}">${esc(CATEGORY[cat]?.label || cat)}</span>`;
+export const caseLink = id => `<a href="#/case/${esc(id)}">${esc(id)}</a>`;
+
+export function references(list) {
+  const uniq = [...new Map(list.filter(Boolean).map(x => [x, x])).values()];
+  return uniq.length ? `<div class="refs"><b>References:</b> ${uniq.join(" · ")}</div>` : "";
+}
+
+// ---------- Case header ----------
+export function caseHeader(app, { onPage = false } = {}) {
+  const pre = DB.preforms.get(app.applicant_id);
+  const name = app.legal_name || pre?.q2_1_legal_name || "(no legal name recorded)";
+  return `<div class="case-head">
+    <div><div class="eyebrow">Application</div><div class="case-title">${esc(name)}</div>
+    <div class="meta"><span class="pill mono">${esc(app.application_id)}</span><span class="pill">Applicant <b class="mono">${esc(app.applicant_id)}</b></span><span class="pill">Form ${esc(pre?.form_version || "—")}</span><span class="pill">Status in export: <b>${esc(app.application_status || "—")}</b></span></div></div>
+    ${onPage ? `<a class="btn" href="#/case/${esc(app.application_id)}/review">Record a review</a>` : `<a class="btn" href="#/case/${esc(app.application_id)}">Open case page</a>`}</div>`;
+}
+
+// ---------- Precheck card ----------
+export function precheckCard(res, { compact = false } = {}) {
+  const p = res.profile;
+  const lanes = ["approver", "fix"];
+  const flags = res.items.filter(i => ["fix", "approver"].includes(CATEGORY[i.category].lane));
+  const info = res.items.filter(i => i.category === "INFO");
+  const nc = res.items.filter(i => i.category === "NOT_CHECKED");
+  const item = i => `<li class="finding">${badge(i.category)} <b>${esc(i.title)}</b>
+      <div class="ev">${i.evidence.map(e => `<div><span class="evl">${esc(e.label)}</span> = <span class="evv">${esc(e.value)}</span></div>`).join("")}</div>
+      <div class="rule">Rule: ${i.refs.map(refLink).join(" · ")}</div>
+      <div class="next">Next: ${esc(i.next)} — <b>${esc(i.owner)}</b></div></li>`;
+  const laneBlock = l => {
+    const list = flags.filter(i => CATEGORY[i.category].lane === l);
+    return list.length ? `<h4>${esc(LANES[l])} (${list.length})</h4><ul class="findings">${list.map(item).join("")}</ul>` : "";
+  };
+  const srcNote = p ? (p.src === "H02" ? "Checked against the application (applications.csv) and the pre-application form." : "Application not sent yet: checked against the pre-application form answers only.") : "";
+  const nOf = l => flags.filter(i => CATEGORY[i.category].lane === l).length;
+  const sum = `<div class="pc-sum">${nOf("approver") ? `<span class="lane lane-approver">${nOf("approver")} · ${esc(LANES.approver)}</span>` : ""}${nOf("fix") ? `<span class="lane lane-fix">${nOf("fix")} · ${esc(LANES.fix)}</span>` : ""}${flags.length ? "" : `<span class="lane lane-ok">No discrepancy found in the checks performed</span>`}${nc.length ? `<span class="lane">${nc.length} · Not checked</span>` : ""}</div>`;
+  return `<div class="card precheck">
+    <div class="card-title">Preliminary review — rule-based, a human makes every decision</div>
+    <div class="muted small">${esc(srcNote)} The precheck never reads outcomes, status or Compliance findings.</div>
+    ${sum}
+    ${flags.length ? lanes.map(laneBlock).join("") : `<p><b>No discrepancy found in the checks performed.</b> See "Not checked" below.</p>`}
+    ${info.length ? `<h4>Information</h4><ul class="findings">${info.map(item).join("")}</ul>` : ""}
+    ${nc.length ? `<details ${compact ? "" : "open"}><summary>Not checked (${nc.length})</summary><ul class="findings">${nc.map(item).join("")}</ul></details>` : ""}
+    ${res.owners.length ? `<div class="owner">Next owner(s): <b>${res.owners.map(esc).join(", ")}</b></div>` : ""}
+  </div>`;
+}
+
+// ---------- Compliance findings (historical) ----------
+export function findingsBlock(app) {
+  const list = DB.findingsByApp.get(app.application_id) || [];
+  const body = list.length
+    ? `<table class="t"><thead><tr><th>Finding</th><th>Type</th><th>What was found</th><th>Why it matters</th><th>Raised → resolved</th><th>Days added</th><th>Outcome</th></tr></thead><tbody>
+      ${list.map(f => `<tr><td>${esc(f.finding_id)}</td><td>${esc(f.finding_type)}</td><td>${esc(f.what_was_found)}</td><td>${esc(f.why_it_matters)}</td><td>${esc(f.raised_at)} → ${esc(f.resolved_at || "open")}</td><td>${esc(f.working_days_added)}</td><td>${esc(f.outcome)}</td></tr>`).join("")}</tbody></table>`
+    : `<p>The historical record shows <b>no compliance findings</b> for ${esc(app.application_id)}.</p>`;
+  return `<div class="card"><div class="card-title">Compliance findings — historical record</div>
+    <div class="muted small">What Compliance recorded. Shown for reference; the precheck above is computed without it.</div>${body}
+    ${references([fileLink("H03", `application_id ${app.application_id}`)])}</div>`;
+}
+
+// ---------- Reviews ----------
+// Lovable: the reviews card without its form or button; the React review form goes underneath.
+export function reviewsSummary(app) {
+  const list = DB.reviewsByApp.get(app.application_id) || [];
+  const latest = list[0];
+  const rows = list.map(r => `<tr><td>${esc(r.recorded_at)}</td><td>${esc(r.reviewer_name)}<div class="muted small">${esc(r.reviewer_role)}</div></td><td>${esc(r.review_status)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.related_checks || "—")}</td><td><b>${esc(r.next_owner || "—")}</b><div class="small">${esc(r.next_action || "")}</div></td></tr>`).join("");
+  return `<div class="card-title">Staff reviews</div>
+    ${latest ? `<div class="handover">Current handover: <b>${esc(latest.next_owner || "—")}</b> · ${esc(latest.review_status)} · ${esc(latest.next_action || "")} <span class="muted small">(from ${esc(latest.reviewer_name)}, ${esc(latest.recorded_at)})</span></div>` : `<p class="muted">No reviews recorded yet.</p>`}
+    ${list.length ? `<table class="t"><thead><tr><th>Recorded</th><th>Reviewer</th><th>Status</th><th>Note</th><th>Checks</th><th>Next owner / action</th></tr></thead><tbody>${rows}</tbody></table>` : ""}`;
+}
+export const reviewsRefs = app => references([fileLink("R01", `application_id ${app.application_id}`)]);
+export function reviewsBlock(app, { withForm = false, canWrite = false } = {}) {
+  return `<div class="card" id="reviews">${reviewsSummary(app)}
+    ${withForm ? reviewForm(app, canWrite) : `<a class="btn" href="#/case/${esc(app.application_id)}/review">Record a review</a>`}
+    ${reviewsRefs(app)}</div>`;
+}
+
+// Lovable: what the React review form offers (same lists as reviewForm below).
+export const REVIEW_STATUSES = ["Open — action needed", "Waiting for applicant", "Handed to next owner", "Resolved — no further action"];
+export function reviewChecks(app) {
+  const res = precheckById(app.application_id) || precheck(app);
+  return [...new Set(res.items.filter(i => i.category !== "NOT_CHECKED").map(i => i.code))];
+}
+
+export function reviewForm(app, canWrite) {
+  const res = precheckById(app.application_id) || precheck(app);
+  const checks = [...new Set(res.items.filter(i => !["NOT_CHECKED"].includes(i.category)).map(i => i.code))];
+  const roles = ["Service officer", "Relationship manager", "Compliance officer", "Senior compliance officer", "Onboarding operations team leader"];
+  const statuses = ["Open — action needed", "Waiting for applicant", "Handed to next owner", "Resolved — no further action"];
+  if (!canWrite) return `<div class="notice">Recording reviews needs the local server. Start it with <b>Start Nabat.command</b> (Mac) or <b>Start Nabat.bat</b> (Windows) in the website folder, then reload. (On static hosting such as GitHub Pages, reviews can be read but not written.)</div>`;
+  return `<form class="review-form" data-app="${esc(app.application_id)}" data-applicant="${esc(app.applicant_id)}">
+    <div class="card-title">Record a review</div>
+    <div class="muted small">Reviews are added to Reviews/application_reviews.csv. Earlier reviews are never changed or deleted; to correct one, add a new review.</div>
+    <div class="grid2">
+      <label>Your name<input name="reviewer_name" required minlength="2" maxlength="80" autocomplete="name"></label>
+      <label>Your role<select name="reviewer_role" required>${roles.map(r => `<option>${esc(r)}</option>`).join("")}</select></label>
+      <label>Review status<select name="review_status" required>${statuses.map(s => `<option>${esc(s)}</option>`).join("")}</select></label>
+      <label>Next owner<select name="next_owner"><option value="">— none —</option>${roles.map(r => `<option>${esc(r)}</option>`).join("")}</select></label>
+    </div>
+    ${checks.length ? `<fieldset><legend>Which checks does this review cover?</legend>${checks.map(c => `<label class="chk"><input type="checkbox" name="related_checks" value="${esc(c)}"> ${esc(c)}</label>`).join("")}</fieldset>` : ""}
+    <label>Review note<textarea name="note" required minlength="5" maxlength="4000" rows="4" placeholder="What you checked, what you found, what the applicant said"></textarea></label>
+    <label>Next action<input name="next_action" maxlength="300" placeholder="Ask the applicant to confirm monthly volumes"></label>
+    <div class="form-err" hidden></div>
+    <button type="submit" class="primary">Save review</button>
+  </form>`;
+}
+
+// ---------- Field tables ----------
+function val(c, row, col) {
+  if (!col || !row) return null;
+  const v = row[col];
+  if (c.money && v && !isNaN(Number(v))) return aed(Number(v));
+  return v;
+}
+export function fieldsTable(app, concepts, { title = "Requested details" } = {}) {
+  const pre = DB.preforms.get(app.applicant_id), h01 = DB.applicants.get(app.applicant_id);
+  const rows = concepts.map(c => {
+    const vp = val(c, pre, c.pre), va = val(c, app, c.app), vh = val(c, h01, c.h01);
+    const cells = [];
+    const diff = c.pre && c.app && pre?.[c.pre] && app[c.app] && String(pre[c.pre]).trim().toLowerCase() !== String(app[c.app]).trim().toLowerCase() && !c.money;
+    return `<tr class="${diff ? "diffrow" : ""}"><td>${esc(c.label)}${c.hist ? ' <span class="tag">historical</span>' : ""}</td>
+      <td>${c.pre ? show(vp) : '<span class="muted">—</span>'}</td>
+      <td>${c.app ? show(va) : '<span class="muted">—</span>'}</td>
+      <td>${c.h01 ? show(vh) : '<span class="muted">—</span>'}</td></tr>`;
+  }).join("");
+  const used = new Set();
+  concepts.forEach(c => { if (c.pre) used.add("P01"); if (c.app) used.add("H02"); if (c.h01) used.add("H01"); });
+  const refs = [...used].map(k => fileLink(k, `${k === "H02" ? "application_id " + app.application_id : "applicant_id " + app.applicant_id}`));
+  return `<div class="card"><div class="card-title">${esc(title)}</div>
+    <table class="t fields"><thead><tr><th>Detail</th><th>Pre-application form</th><th>Application</th><th>Applicant summary</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="muted small">Highlighted rows: the pre-form and the application differ (a recorded difference to confirm, not proof of an error). Volumes on the pre-form are ranges; on the application they are exact figures.</div>
+    ${references(refs)}</div>`;
+}
+
+export function allDetails(app, { openGroups = [] } = {}) {
+  return GROUPS.map(([g, label]) => {
+    const cs = CONCEPTS.filter(c => c.g === g);
+    const inner = fieldsTable(app, cs, { title: label });
+    return `<details class="grp" ${openGroups.includes(g) ? "open" : ""}><summary>${esc(label)}</summary>${inner}</details>`;
+  }).join("");
+}
+
+// ---------- Full case ----------
+export function fullCase(app, opts = {}) {
+  const res = precheckById(app.application_id);
+  return `${caseHeader(app, { onPage: !!opts.withForm })}
+    ${precheckCard(res, { compact: true })}
+    ${findingsBlock(app)}
+    ${reviewsBlock(app, opts)}
+    <div class="card"><div class="card-title">All recorded details</div>
+      <div class="muted small">Grouped by topic. Click a group to open it. Contact details are for drafting applicant messages only.</div>
+      ${allDetails(app, { openGroups: opts.openGroups || ["business", "accounts", "countries"] })}</div>
+    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03")]))}`;
+}
+
+// Applicant with a pre-form but no application
+export function applicantOnly(id) {
+  const pre = DB.preforms.get(id), h01 = DB.applicants.get(id);
+  if (!pre && !h01) return null;
+  const fake = { application_id: "(none)", applicant_id: id, application_status: "No application", accounts_applied_for: "" };
+  const res = precheck(fake);
+  const groups = GROUPS.filter(([g]) => !["status"].includes(g)).map(([g, label]) => {
+    const cs = CONCEPTS.filter(c => c.g === g && (c.pre || c.h01));
+    return `<details class="grp" ${["business", "accounts", "form"].includes(g) ? "open" : ""}><summary>${esc(label)}</summary>${fieldsTable(fake, cs, { title: label })}</details>`;
+  }).join("");
+  return `<div class="case-head"><div><div class="eyebrow">Applicant · no application yet</div><div class="case-title">${esc(pre?.q2_1_legal_name || "(no legal name yet)")}</div>
+    <div class="meta"><span class="pill mono">${esc(id)}</span><span class="pill">Form ${esc(pre?.form_version || "—")}</span><span class="pill">Not in applications.csv</span><span class="pill">Furthest stage (historical): <b>${esc(h01?.furthest_stage || "—")}</b></span></div></div></div>
+    ${precheckCard(res, { compact: true })}${groups}
+    ${references([fileLink("P01", `applicant_id ${id}`), fileLink("H01", `applicant_id ${id}`)])}`;
+}
+
+// ---------- Worklist ----------
+export function worklistTable(list, { limit = 1000, showNames = false } = {}) {
+  const rows = list.slice(0, limit).map(r => {
+    const flags = r.items.filter(i => ["fix", "approver"].includes(CATEGORY[i.category].lane));
+    const lanes = [...r.lanes].map(l => `<span class="lane lane-${l}">${esc(LANES[l])}</span>`).join(" ");
+    const latest = (DB.reviewsByApp.get(r.app.application_id) || [])[0];
+    return `<tr><td>${caseLink(r.app.application_id)}${showNames ? `<div class="small">${esc(r.app.legal_name || DB.preforms.get(r.app.applicant_id)?.q2_1_legal_name || "")}</div>` : ""}</td>
+      <td>${esc(r.app.application_status)}</td><td>${lanes}</td>
+      <td>${flags.slice(0, 4).map(i => `<div>${badge(i.category)} ${esc(i.title)}</div>`).join("")}${flags.length > 4 ? `<div class="muted small">+${flags.length - 4} more</div>` : ""}</td>
+      <td>${esc(r.owners.join(", "))}</td>
+      <td>${latest ? `${esc(latest.review_status)}<div class="small muted">→ ${esc(latest.next_owner || "—")}</div>` : '<span class="muted">none</span>'}</td></tr>`;
+  }).join("");
+  return `<div class="table-wrap"><table class="t"><thead><tr><th>Application</th><th>Status (export)</th><th>Lane</th><th>What needs attention</th><th>Next owner(s)</th><th>Latest review</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${list.length > limit ? `<div class="muted small">Showing ${limit} of ${list.length}. <a href="#/attention">Open the full worklist</a>.</div>` : ""}`;
+}
+
+// ---------- Policy passages ----------
+export function policyHits(hits) {
+  return hits.map(h => `<div class="card passage">
+    <div class="passage-head"><b>${esc(DOCS[h.doc].title)}</b> <span class="tag">${esc(h.status)}</span> · ${esc(h.section || "")} · page ${esc(h.page)} of ${esc(h.pages)}
+    <a href="${esc(pdfUrl(h.doc, h.page))}" target="_blank" rel="noopener">Open page</a></div>
+    ${h.doc === "D03" ? `<p><b>This price list is withdrawn.</b> Its prices must not be quoted; every new offer uses Price list 7 (D02). Open the page only to confirm its status.</p>` : `<pre>${esc(h.text)}</pre>`}</div>`).join("");
+}
+
+// Lovable: the case page in parts, so React can put its review form inside the reviews card.
+// Render: top, then <div class="card" id="reviews"> reviews + <ReviewForm/> + reviewsRefs </div>, then details.
+export function caseSections(app, opts = {}) {
+  const res = precheckById(app.application_id);
+  return {
+    top: `${caseHeader(app, { onPage: true })}${precheckCard(res, { compact: true })}${findingsBlock(app)}`,
+    reviews: reviewsSummary(app),
+    reviewsRefs: reviewsRefs(app),
+    details: `<div class="card"><div class="card-title">All recorded details</div>
+      <div class="muted small">Grouped by topic. Click a group to open it. Contact details are for drafting applicant messages only.</div>
+      ${allDetails(app, { openGroups: opts.openGroups || ["business", "licence", "accounts", "countries", "sectors", "in", "out"] })}</div>
+    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03")]))}`,
+  };
+}
