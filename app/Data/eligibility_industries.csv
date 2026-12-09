@@ -1,0 +1,39 @@
+﻿industry,status
+"Gambling, betting and lotteries",Refused
+Adult entertainment,Refused
+"Weapons, ammunition and military equipment",Refused
+Shell companies with no business activity,Refused
+Companies with bearer shares,Refused
+Businesses that cannot show who owns them,Refused
+"Money exchange, remittance or payment services without a license",Refused
+Investment or brokerage services without a license,Refused
+Virtual asset services without a license,Refused
+Crowdfunding or lending platforms without a license,Refused
+"Trading schemes sold to the public, such as binary options and paid trading signals",Refused
+Pyramid and multi-level marketing schemes,Refused
+Counterfeit goods,Refused
+Trade in protected wildlife and wildlife products,Refused
+Cannabis and products made from it,Refused
+Sale of medicines without a license,Refused
+Charities and fundraising without a license,Refused
+Political parties and campaign organizations,Refused
+Resale of prepaid cards and gift cards,Refused
+Resale of software keys and online game accounts,Refused
+Licensed money exchange and remittance firms,Higher risk
+Licensed payment and stored value firms,Higher risk
+Licensed virtual asset firms,Higher risk
+"Licensed investment firms, brokers and asset managers",Higher risk
+Investment funds,Higher risk
+Licensed crowdfunding and lending platforms,Higher risk
+"Dealers in gold, precious metals and precious stones",Higher risk
+"Dealers in watches, jewelry and other luxury goods",Higher risk
+"Art, antiques and auction houses",Higher risk
+Real estate brokers and developers,Higher risk
+Used vehicle dealers,Higher risk
+"Commodity traders, such as oil, metals and grain",Higher risk
+Shipping companies and ship owners,Higher risk
+Tobacco and vaping products,Higher risk
+Wholesale of medicines,Higher risk
+"Legal, accounting and company formation services",Higher risk
+Licensed charities and non-profit organizations,Higher risk
+Businesses that receive most of their income in cash,Higher risk
