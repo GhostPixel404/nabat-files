@@ -318,6 +318,24 @@ body[data-page=chat] main { padding-bottom: 0; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Responsive ---------- */
+/* ---------- Sign-in ---------- */
+body.signed-out .side, body.signed-out .shell { display: none; }
+.signin { flex: 1; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background: radial-gradient(1200px 600px at 50% -10%, var(--brand-50), transparent 70%), var(--bg); }
+.signin-card { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 32px 28px 24px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--sh-3); }
+.signin-card img { border-radius: 14px; }
+.signin-card h1 { margin: 2px 0 2px; }
+.signin-card p { margin: 0; }
+.signin-card label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13.5px; color: var(--ink-2); }
+.signin-card button { min-height: 44px; margin-top: 4px; }
+.signin-err { padding: 10px 12px; border-radius: 10px; background: var(--c-inc); color: var(--c-inc-t); font-size: 13.5px; font-weight: 500; }
+.signin-note { font-size: 12px; color: var(--muted); text-align: center; }
+.who { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 12.5px; color: #cfe0d8; }
+.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signout { min-height: 32px; padding: 4px 10px; font-size: 12.5px; background: transparent; color: #cfe0d8; border-color: rgba(255, 255, 255, .22); box-shadow: none; }
+.signout:hover { background: rgba(255, 255, 255, .08); color: #fff; border-color: rgba(255, 255, 255, .35); }
+
 @media (max-width: 1100px) {
   .side { width: 224px; }
   main { padding: 24px 22px 56px; }
@@ -336,6 +354,12 @@ body[data-page=chat] main { padding-bottom: 0; }
   nav a.active::before { display: none; }
   .side-foot { grid-column: 2; grid-row: 1; margin: 0; padding: 0; }
   .server { padding: 6px 10px; font-size: 12px; }
+  .side-foot { flex-direction: row; align-items: center; gap: 8px; }
+  .brand-text small { display: none; }
+  .server { white-space: nowrap; }
+  .who { padding: 0; }
+  .who span { display: none; }
+  .signout { padding: 4px 10px; min-height: 36px; }
   .topbar { height: auto; flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
   .banner { margin-left: 0; white-space: normal; font-size: 12px; line-height: 1.35; padding: 5px 10px; }
   .jump { flex: 1 1 100%; }

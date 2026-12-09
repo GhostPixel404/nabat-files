@@ -1,5 +1,6 @@
 // Page routing and interaction.
-import { DB, FILES, DOCS, loadAll, serverStatus, saveReview, pdfUrl, fileUrl } from "./data.js";
+import { DB, FILES, DOCS, loadAll, serverStatus, saveReview, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
+import { checkInBrowser, browserSession, clearBrowserSession } from "./auth.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
 import { answer, statsAnswer } from "./chat.js";
@@ -290,12 +291,67 @@ $("#jump").addEventListener("submit", e => {
 });
 $(".skip").addEventListener("click", e => { e.preventDefault(); main().focus(); });
 
+// ---------- Sign-in ----------
+// With the local server, the server checks the password and refuses every data file until sign-in.
+// Without a server (GitHub Pages), the browser checks it against auth.json (a front door only).
+function showSignIn() {
+  document.body.classList.add("signed-out");
+  const wrap = document.createElement("div");
+  wrap.className = "signin";
+  wrap.innerHTML = `<form class="signin-card" novalidate>
+      <img src="img/logo.svg" width="56" height="56" alt="">
+      <div><h1>Sign in to Nabat</h1><p class="muted">Ghaf Bank's precheck assistant for the onboarding team.</p></div>
+      <label>Username<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <div class="signin-err" role="alert" hidden></div>
+      <button type="submit" class="primary">Sign in</button>
+      <p class="signin-note">Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</p>
+    </form>`;
+  document.body.appendChild(wrap);
+  const form = wrap.querySelector("form"), err = wrap.querySelector(".signin-err"), btn = wrap.querySelector("button");
+  form.username.focus();
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const username = form.username.value.trim(), password = form.password.value;
+    if (!username || !password) { err.hidden = false; err.textContent = "Enter your username and password."; return; }
+    err.hidden = true; btn.disabled = true; btn.textContent = "Signing in…";
+    try {
+      const user = SERVER.ok ? await serverLogin(username, password) : await checkInBrowser(username, password);
+      wrap.remove();
+      document.body.classList.remove("signed-out");
+      await openApp(user);
+    } catch (ex) {
+      err.hidden = false; err.textContent = ex.message;
+      btn.disabled = false; btn.textContent = "Sign in";
+      form.password.select();
+    }
+  });
+}
+
+$("#signout").addEventListener("click", async () => {
+  if (SERVER.ok) await serverLogout();
+  clearBrowserSession();
+  location.reload();
+});
+
 (async function start() {
   window.__nabatStarted = true;  // stops the "how to start" notice in index.html
+  try {
+    SERVER = await serverStatus();
+    const user = SERVER.ok ? (SERVER.signedIn ? SERVER.user : null) : browserSession();
+    if (!user) return showSignIn();
+    await openApp(user);
+  } catch (e) {
+    $("#loading").innerHTML = `<b>Couldn't start Nabat.</b> ${esc(e.message)}`;
+  }
+})();
+
+async function openApp(user) {
   const status = $("#loading");
+  $("#who-name").textContent = user;
+  $("#who").hidden = false;
   try {
     await loadAll(m => (status.textContent = m + "…"));
-    SERVER = await serverStatus();
     allPrechecks();
     $("#server").textContent = SERVER.ok && SERVER.writable ? "Reviews: saving on" : "Reviews: read-only";
     $("#server").className = "server " + (SERVER.ok && SERVER.writable ? "on" : "off");
@@ -305,4 +361,4 @@ $(".skip").addEventListener("click", e => { e.preventDefault(); main().focus(); 
   } catch (e) {
     status.innerHTML = `<b>Couldn't load the data.</b> ${esc(e.message)}<br>Open the site through the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows), not by double-clicking index.html.`;
   }
-})();
+}

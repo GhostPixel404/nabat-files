@@ -106,3 +106,19 @@ export async function saveReview(review) {
   await loadReviews();
   return body.review;
 }
+
+// Sign-in with the local server: the server checks the password and sets a session cookie.
+export async function serverLogin(username, password) {
+  const r = await fetch(`${ROOT}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || `Sign-in failed (HTTP ${r.status}).`);
+  return body.user;
+}
+
+export async function serverLogout() {
+  await fetch(`${ROOT}/api/logout`, { method: "POST" }).catch(() => {});
+}
