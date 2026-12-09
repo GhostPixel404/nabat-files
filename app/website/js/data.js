@@ -118,6 +118,9 @@ function useSharedTable() {
     savedTo: "the shared reviews table, so they appear in the local app, on the GitHub site and in the Lovable app" });
 }
 
+// The Lovable Cloud project's address and publishable key (website/shared_reviews.json), or null.
+export const sharedSettings = () => sharedConfig();
+
 async function sharedConfig() {
   if (shared !== undefined) return shared;
   shared = null;

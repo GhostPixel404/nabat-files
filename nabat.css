@@ -399,6 +399,12 @@ body.signed-out .side, body.signed-out .shell { display: none; }
 .ev-warn { background: var(--nb-gold-50); border: 1px solid #efdcae; border-radius: var(--nb-r-sm); padding: 10px 12px; }
 @media (max-width: 640px) { .ev-dl { grid-template-columns: 1fr; } .ev-dl dt { margin-top: 4px; } }
 
+/* ---------- Wording help ---------- */
+.readas { font-size: 13px; color: var(--nb-ink-2); background: var(--nb-brand-50); border: 1px solid var(--nb-brand-100); border-radius: var(--nb-r-sm); padding: 8px 12px; margin: 0 0 10px; }
+.readas.off { background: var(--nb-surface-2); border-color: var(--nb-border); color: var(--nb-muted); }
+.linkbtn { background: none; border: 0; padding: 0; margin: 0 0 0 4px; font: inherit; color: var(--nb-brand); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; box-shadow: none; }
+.linkbtn:hover { background: none; color: var(--nb-brand-700); }
+
 /* Lovable: Tailwind's reset removes list bullets; Nabat's answers need them. */
 ul { list-style: disc; }
 ol { list-style: decimal; padding-left: 20px; }

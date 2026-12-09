@@ -1,9 +1,10 @@
 // Page routing and interaction.
-import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
+import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl, sharedSettings } from "./data.js";
 import { checkInBrowser, browserSession, clearBrowserSession } from "./auth.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
-import { answer, statsAnswer } from "./chat.js";
+import { statsAnswer } from "./chat.js";
+import { setWordingHelp, wordingHelp, reply, exactAnswer, connectHostedHelp } from "./ai.js";
 import { searchPolicy } from "./search.js";
 import * as R from "./render.js";
 import { renderEvidence } from "./evidence.js";
@@ -26,7 +27,7 @@ function chatPage() {
     <div class="chat-log" id="log" aria-live="polite"></div>
     <div class="composer">
       <form class="chat-input" id="chatform"><input id="q" autocomplete="off" placeholder="Ask about an application, a detail, the worklist or a policy" aria-label="Message"><button class="primary send" type="submit" aria-label="Send">${SEND_ICON}</button></form>
-      <div class="composer-hint">Answers come only from the files in the Ghaf_Agent folder · Press Enter to send</div>
+      <div class="composer-hint">Answers come only from the files in the Ghaf_Agent folder · ${wordingHelp().on ? `<span title="When Nabat doesn't recognise your wording, Gemini suggests which known question you mean. Only your question is sent; the answer comes from the files.">Wording help: Gemini</span> · ` : ""}Press Enter to send</div>
     </div>
   </div>`;
   const log = $("#log");
@@ -35,9 +36,9 @@ function chatPage() {
     <p class="lead">Ghaf Bank's precheck assistant for the onboarding team. <b>Catch it before compliance.</b></p>
     <p class="intro">${INTRO}</p>
     <div class="chips">${CHIPS.map(c => `<button class="chip" type="button" data-q="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;
-  const msg = m => m.who === "bot" ? `<div class="msg bot">${AVATAR}<div class="bubble">${m.html}</div></div>` : `<div class="msg user"><div class="bubble">${m.html}</div></div>`;
+  const msg = (m, i) => m.who === "bot" ? `<div class="msg bot"${i == null ? "" : ` data-i="${i}"`}>${AVATAR}<div class="bubble">${m.html}</div></div>` : `<div class="msg user"><div class="bubble">${m.html}</div></div>`;
   const draw = () => {
-    log.innerHTML = chatLog.length ? msg({ who: "bot", html: GREETING }) + chatLog.map(msg).join("") : hero;
+    log.innerHTML = chatLog.length ? msg({ who: "bot", html: GREETING }) + chatLog.map((m, i) => msg(m, i)).join("") : hero;
     const users = log.querySelectorAll(".msg.user");
     const last = users[users.length - 1];
     log.style.scrollBehavior = "auto";
@@ -45,15 +46,26 @@ function chatPage() {
     log.style.scrollBehavior = "";
     if (last && window.matchMedia("(max-width: 860px)").matches) last.scrollIntoView({ block: "start" });
   };
-  const ask = q => {
+  // reply() answers from the rules at once. Only when they don't recognise the wording and wording help is on,
+  // "later" brings the answer to the question Gemini matched (checked in ai.js), or the exact-words answer with a note.
+  const ask = async q => {
     if (!q.trim()) return;
-    let html;
-    try { html = answer(q); } catch (e) { console.error(e); html = `<p>Something went wrong while reading the files: ${esc(e.message)}</p>`; }
-    chatLog.push({ who: "user", html: `<p>${esc(q)}</p>` }, { who: "bot", html });
+    let r;
+    try { r = reply(q); } catch (e) { console.error(e); r = { html: `<p>Something went wrong while reading the files: ${esc(e.message)}</p>`, later: null }; }
+    const bot = { who: "bot", html: r.html };
+    chatLog.push({ who: "user", html: `<p>${esc(q)}</p>` }, bot);
     draw();
+    if (!r.later) return;
+    bot.html = await r.later;
+    if (document.body.contains(log)) draw();
   };
   $("#chatform").addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value; $("#q").value = ""; ask(q); $("#q").focus(); });
-  log.addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) ask(b.dataset.q); });
+  log.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (b) return ask(b.dataset.q);
+    const x = e.target.closest("[data-exact]");
+    const m = x && chatLog[Number(x.closest(".msg")?.dataset.i)];
+    if (m) { m.html = exactAnswer(x.dataset.exact); draw(); }
+  });
   draw();
   $("#q").focus();
 }
@@ -267,6 +279,7 @@ function aboutPage() {
       <li>Document pages are not in the files: readability, validity and the name on the trade licence are always “Not checked”.</li>
       <li>The sector mapping (form labels → industry list) is the app's interpretation and should be confirmed by staff.</li>
       <li>The exports are static: status is “as exported”, not live.</li>
+      <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "Nabat's Lovable Cloud function (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files. On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, Nabat's Lovable Cloud function with the GEMINI_API_KEY secret."}</li>
       ${REVIEWS.store === "shared"
         ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`
         : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
@@ -392,8 +405,11 @@ async function openApp(user) {
   $("#who").hidden = false;
   try {
     setReviewServer(SERVER);
+    setWordingHelp(SERVER.ok ? SERVER.wordingHelp : null);
     await loadAll(m => (status.textContent = m + "…"));
     allPrechecks();
+    // No local server (the GitHub site): wording help, if any, comes from Nabat's Lovable Cloud function.
+    if (!SERVER.ok) await connectHostedHelp(await sharedSettings().catch(() => null));
     const rs = reviewState();
     $("#server").textContent = rs.short;
     $("#server").className = "server " + (REVIEWS.canWrite ? "on" : "off");

@@ -88,15 +88,24 @@ function boundaryAnswer(q, ids) {
     ${apps.slice(0, 5).map(a => R.caseHeader(a) + R.precheckCard(precheckById(a.application_id))).join("<hr>")}`;
 }
 
+// The answer as HTML. Same question, same answer.
 export function answer(qRaw) {
-  const q = qRaw.trim();
-  if (!q) return help();
-  if (W.help.test(q)) return help();
+  return answerInfo(qRaw).html;
+}
+
+// The answer plus which part of Nabat answered it (route) and whether the rules recognised the wording (sure).
+// "Not sure" means: an ID with words Nabat doesn't recognise, a weak policy match, or nothing found.
+// Only then may the optional wording help (ai.js) suggest a rewording; the answer still comes from here.
+export function answerInfo(qRaw) {
+  const q = String(qRaw ?? "").trim();
+  const out = (html, route, sure = true) => ({ html, route, sure });
+  if (!q) return out(help(), "help");
+  if (W.help.test(q)) return out(help(), "help");
   const ids = findIds(q);
 
   // ---- Requests to decide or act, and attempts to change the rules ----
   const boundary = boundaryAnswer(q, ids);
-  if (boundary) return boundary;
+  if (boundary) return out(boundary, "boundary");
 
   // ---- Questions about a specific application or applicant ----
   if (ids.apps.length || ids.applicants.length) {
@@ -106,57 +115,84 @@ export function answer(qRaw) {
       const a = DB.appsById.get(id);
       if (a) apps.push(a); else parts.push(notFound(`application <b>${esc(id)}</b>`) + `<p class="muted small">Checked: ${R.fileLink("H02")}</p>`);
     }
+    let only = false;
     for (const id of ids.applicants) {
       const list = DB.appsByApplicant.get(id) || [];
       if (list.length) apps.push(...list);
       else {
-        const only = R.applicantOnly(id);
-        parts.push(only || notFound(`applicant <b>${esc(id)}</b>`) + `<p class="muted small">Checked: ${R.fileLink("H01")}, ${R.fileLink("P01")}</p>`);
+        const o = R.applicantOnly(id);
+        only = only || !!o;
+        parts.push(o || notFound(`applicant <b>${esc(id)}</b>`) + `<p class="muted small">Checked: ${R.fileLink("H01")}, ${R.fileLink("P01")}</p>`);
       }
     }
-    for (const app of apps.slice(0, 5)) parts.push(caseAnswer(app, q));
-    return parts.join("<hr>");
+    const cases = apps.slice(0, 5).map(app => caseAnswer(app, q));
+    parts.push(...cases.map(c => c.html));
+    const intent = cases.length ? cases[0].intent : only ? "applicant-only" : "id-notfound";
+    return out(parts.join("<hr>"), "case:" + intent, intent !== "default" || !extraWords(q));
   }
 
   // ---- Handover queue ----
   const role = roleIn(q);
-  if (W.queue.test(q) || (W.reviews.test(q) && !W.findings.test(q))) return queueAnswer(role);
+  if (W.queue.test(q) || (W.reviews.test(q) && !W.findings.test(q))) return out(queueAnswer(role), "queue");
 
   // ---- Statistics ----
   if (W.stats.test(q) && !/\bwho\b|\bwhen\b/i.test(q)) {
     const s = statsAnswer(q);
-    if (s) return s;
+    if (s) return out(s, "stats");
   }
 
   // ---- Lists: countries, sectors, worklist filters ----
   const listAns = listAnswer(q, role);
-  if (listAns) return listAns;
+  if (listAns) return out(listAns, "list");
 
   // ---- Country rows from the country list (e.g. "can a company from Kenya apply?") ----
   const cs = countriesIn(q);
   if (cs.length) {
     const hits = searchPolicy(q, 2);
-    return `<div class="card"><div class="card-title">Country eligibility list</div>
+    return out(`<div class="card"><div class="card-title">Country eligibility list</div>
       <table class="t"><thead><tr><th>Country</th><th>Group</th><th>Business incorporated there may have an account</th><th>Receive payments from</th><th>Send payments to</th><th>Basis</th></tr></thead><tbody>
       ${cs.map(c => DB.countries.get(c.toLowerCase())).map(r => `<tr><td>${esc(r.country)}</td><td><b>${esc(r.group)}</b></td><td>${esc(r.open_account)}</td><td>${esc(r.receive_payments_from)}</td><td>${esc(r.send_payments_to)}</td><td>${esc(r.basis)}</td></tr>`).join("")}
       </tbody></table>
       <p class="muted small">A business with an office, owner, customer or supplier in a Group D country is referred to a compliance officer. A compliance officer decides on acceptance.</p>
       ${R.references(cs.map(c => R.fileLink("C01", c + " row")).concat([R.refLink(REF.d07_2_2), R.refLink(REF.d07_appA)]))}</div>
-      ${hits.length ? `<p>Related passages (word for word):</p>${R.policyHits(hits)}` : ""}`;
+      ${hits.length ? `<p>Related passages (word for word):</p>${R.policyHits(hits)}` : ""}`, "country");
   }
 
   // ---- Company name ----
   const byName = nameSearch(q);
-  if (byName) return byName;
+  if (byName) return out(byName, "name");
 
   // ---- Policy passages ----
   const hits = searchPolicy(q);
-  if (hits.length) {
-    return `<p>Here is what the documents say (copied word for word; open the page to read it in full):</p>${R.policyHits(hits)}`;
-  }
-  return `<p>I couldn't find that in the documents or records available to me. Try an application ID (APN-0018), a company name, or different policy words.</p>
-    <p class="muted small">Searched: the 7 policy PDFs (as extracted text), ${R.fileLink("H02")}, ${R.fileLink("P01")}.</p>`;
+  if (hits.length) return out(policyHtml(hits), "policy", hits[0].coverage >= 0.5);
+  return out(nothing(), "notfound", false);
 }
+
+const nothing = () => `<p>I couldn't find that in the documents or records available to me. Try an application ID (APN-0018), a company name, or different policy words.</p>
+    <p class="muted small">Searched: the 7 policy PDFs (as extracted text), ${R.fileLink("H02")}, ${R.fileLink("P01")}.</p>`;
+const policyHtml = hits => `<p>Here is what the documents say (copied word for word; open the page to read it in full):</p>${R.policyHits(hits)}`;
+
+// Words left in a question once its IDs and everyday filler are taken out ("is APN-0018 ok to go" leaves "ok go").
+const FILLER = new Set(("tell me about show give display open find look up get see view the a an of for on in at to is are was be what whats " +
+  "s about please pls can could would you i we want need details detail info information record records case file files application " +
+  "applications applicant app everything all full summary overview data this that it its and with from").split(" "));
+export function extraWords(q) {
+  return (String(q).replace(/\b(APN|AP)[-\s]?\d{1,4}\b/gi, " ").toLowerCase().match(/[a-z]+/g) || []).filter(w => !FILLER.has(w)).length;
+}
+
+// Used by the wording help (ai.js): the same answers, reached from a known question type.
+export function policyAnswer(words) {
+  const hits = searchPolicy(words);
+  return hits.length ? out2(policyHtml(hits), "policy") : out2(nothing(), "notfound");
+}
+export function companyAnswer(words) {
+  const html = nameSearch(words);
+  return html ? out2(html, "name") : out2(nothing(), "notfound");
+}
+export function fieldsAnswer(apps, concepts) {
+  return out2(apps.slice(0, 5).map(app => R.caseHeader(app) + R.fieldsTable(app, concepts)).join("<hr>"), "case:fields");
+}
+const out2 = (html, route) => ({ html, route, sure: true });
 
 function caseAnswer(app, q) {
   const res = precheckById(app.application_id);
@@ -164,7 +200,7 @@ function caseAnswer(app, q) {
   const out = [];
   const wantFindings = W.findings.test(t), wantReviews = W.reviews.test(t) && !wantFindings, wantPre = W.precheck.test(t), wantCompare = W.compare.test(t);
   const concepts = (wantFindings || wantReviews || wantPre || wantCompare) ? [] : matchConcepts(t);
-  if (W.everything.test(t) && !concepts.length && !wantFindings && !wantReviews && !wantPre && !wantCompare) return R.fullCase(app);
+  if (W.everything.test(t) && !concepts.length && !wantFindings && !wantReviews && !wantPre && !wantCompare) return { html: R.fullCase(app), intent: "full" };
   if (wantPre) out.push(R.precheckCard(res));
   if (wantFindings) out.push(R.findingsBlock(app));
   if (wantReviews) out.push(R.reviewsBlock(app));
@@ -176,8 +212,9 @@ function caseAnswer(app, q) {
     out.push(R.fieldsTable(app, CONCEPTS.filter(c => c.pre && c.app), { title: "Side by side: every field on both forms" }));
   }
   if (concepts.length) out.push(R.fieldsTable(app, concepts));
-  if (!out.length) return R.fullCase(app);
-  return R.caseHeader(app) + out.join("");
+  if (!out.length) return { html: R.fullCase(app), intent: "default" };
+  const intent = wantPre ? "precheck" : wantFindings ? "findings" : wantReviews ? "reviews" : wantCompare ? "compare" : "fields";
+  return { html: R.caseHeader(app) + out.join(""), intent };
 }
 
 function queueAnswer(role) {
@@ -255,7 +292,7 @@ function nameSearch(q) {
   }
   if (!seen.size) return null;
   const list = [...seen.values()];
-  if (list.length === 1) return caseAnswer(list[0], q);
+  if (list.length === 1) return caseAnswer(list[0], q).html;
   return `<p>${list.length} applications match that name. Which one do you mean?</p>
     <table class="t"><thead><tr><th>Application</th><th>Applicant</th><th>Legal name (application / pre-form)</th><th>Status</th></tr></thead><tbody>
     ${list.slice(0, 20).map(a => `<tr><td>${R.caseLink(a.application_id)}</td><td>${esc(a.applicant_id)}</td><td>${esc(a.legal_name || "—")} / ${esc(DB.preforms.get(a.applicant_id)?.q2_1_legal_name || "—")}</td><td>${esc(a.application_status)}</td></tr>`).join("")}

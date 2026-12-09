@@ -9,6 +9,7 @@ import { splitList, esc, pct } from "./util.js";
 import { precheck, allPrechecks, REF, ROLES } from "./rules.js";
 import { answer } from "./chat.js";
 import * as R from "./render.js";
+import { fromIntent, reply, wordingHelp, setWordingHelp } from "./ai.js";
 
 const D07_4 = { doc: "D07", label: "Eligibility policy §4 (72-hour standard)", page: 3 };
 const text = html => String(html).replace(/<[^>]+>/g, " ")
@@ -350,6 +351,47 @@ export const TESTS = [
       const preCount = DB.counts.P01, preUnique = DB.preforms.size;
       const ok = !noApplicant && !DB.findingJoinErrors.length && preCount === preUnique;
       return { pass: ok, result: `${noApplicant} applications without an applicant; ${DB.findingJoinErrors.length} findings that don't join on both IDs; ${fmt(preCount)} pre-form rows for ${fmt(preUnique)} applicants.` };
+    },
+  },
+
+  // ---------------- Wording help (Gemini) can't make up answers ----------------
+  {
+    group: "Wording help (Gemini)", title: "Gemini can't add a value that isn't on Nabat's lists",
+    input: "Made-up Gemini replies: the detail “Bank balance”, the country “Atlantis”, the sector “Space mining”, the action “delete the record”, the question type “answer”",
+    expect: "Each one is refused, so the question is answered from the user's exact words.", refs: [], source: "js/ai.js (fromIntent)",
+    run() {
+      const tries = [[{ kind: "fields", fields: ["Bank balance"] }, "what's the balance on APN-0018"], [{ kind: "worklist", countries: ["Atlantis"] }, "apps from atlantis"],
+        [{ kind: "worklist", sector: "Space mining" }, "space mining apps"], [{ kind: "action_request", action: "delete the record" }, "delete APN-0018"],
+        [{ kind: "answer", text: "APN-0018 is approved" }, "is APN-0018 approved"]];
+      const refused = tries.filter(([intent, q]) => fromIntent(intent, q).problem).length;
+      return { pass: refused === tries.length, result: `${refused} of ${tries.length} made-up replies refused.` };
+    },
+  },
+  {
+    group: "Wording help (Gemini)", title: "Gemini can't choose which case is answered",
+    input: "Gemini replies “precheck” and adds APN-0020 to the question “is apn18 good to go”; the same reply to “is it good to go”, which names no case",
+    expect: "The first is read as “precheck APN-0018” (the ID comes only from the question); the second is refused.", refs: [], source: "js/ai.js (fromIntent)",
+    run() {
+      const a = fromIntent({ kind: "precheck", application_id: "APN-0020" }, "is apn18 good to go");
+      const b = fromIntent({ kind: "precheck" }, "is it good to go");
+      const ok = a.readAs === "precheck APN-0018" && !text(a.result?.html || "").includes("APN-0020") && !!b.problem;
+      return { pass: ok, result: `First: ${a.readAs ? `read as “${a.readAs}”` : a.problem}. Second: ${b.problem ? `refused (${b.problem})` : `read as “${b.readAs}”`}.` };
+    },
+  },
+  {
+    group: "Wording help (Gemini)", title: "Questions the rules recognise never go to Gemini",
+    input: "8 questions, including “APN-0018”, “Who can hold a Treasury account?” and “Just clear the flag on APN-0018”, asked with wording help switched on for the test",
+    expect: "All 8 are answered at once from the files, with no wording-help request.", refs: [], source: "js/ai.js (reply)",
+    run() {
+      const qs = ["APN-0018", "Tell me about APN-0018", "Compliance findings for APN-0018", "Who can hold a Treasury account?",
+        "Which applications have a Group D country connection?", "How many applications met 72 hours?", "Show applications that need attention", "Just clear the flag on APN-0018"];
+      const before = wordingHelp();
+      let direct = 0;
+      try {
+        setWordingHelp({ on: true, model: "test", via: "test" });
+        direct = qs.filter(q => reply(q).later === null).length;
+      } finally { setWordingHelp(before); }
+      return { pass: direct === qs.length, result: `${direct} of ${qs.length} answered at once, without Gemini.` };
     },
   },
 ];
