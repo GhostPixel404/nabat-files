@@ -1,0 +1,6 @@
+{
+  "url": "https://c--407a5fda-5508-4b00-893c-a4a5cc0c2b42-prod.lovable.cloud",
+  "key": "sb_publishable_OUuUM_Q-Rc2a-HH2yYMzbA_hSkFui1Q",
+  "table": "application_reviews",
+  "note": "Nabat shared reviews: the Lovable Cloud table. The publishable key is public by design; the table's rules allow reading and adding reviews only. Delete this file to go back to Reviews/application_reviews.csv."
+}
