@@ -6,7 +6,7 @@ import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } f
 import { answer, statsAnswer } from "./chat.js";
 import { searchPolicy } from "./search.js";
 import * as R from "./render.js";
-import { runEvidence, catchRate, TESTS } from "./evidence.js";
+import { renderEvidence } from "./evidence.js";
 
 const $ = s => document.querySelector(s);
 const main = () => $("#main");
@@ -248,50 +248,9 @@ function metricsPage() {
       ${fair}${R.references([R.fileLink("H04")])}</div>`;
 }
 
-// ---------- Tests and evidence ----------
-async function evidencePage() {
-  const cr = catchRate();
-  main().innerHTML = `<h1>Tests and evidence</h1>
-    <p class="lead">Checks that run live against the files each time this page opens: what Nabat flags, what it refuses to do, and what it can't check. Nothing here changes a file or a review.</p>
-    <div class="kpis" id="ev-kpis">
-      <div class="kpi"><div class="kpi-n" id="ev-score">…</div><div>Tests passing</div><div class="small muted" id="ev-score-note">Running ${TESTS.length} tests</div></div>
-      <div class="kpi kpi-approver"><div class="kpi-n">${cr.related} / ${cr.findings}</div><div>Compliance findings with a related flag</div><div class="small muted">Retrospective: see the warning below</div></div>
-      <div class="kpi"><div class="kpi-n">0</div><div>AI models or paid services used</div><div class="small muted">Rule-based; same input, same answer</div></div>
-    </div>
-    <div class="ev-actions"><button type="button" class="btn" id="ev-rerun">Run the tests again</button>
-      <span class="muted small">A pass means Nabat behaved as the rule says on these files and test copies. It doesn't prove Nabat is right for every possible application.</span></div>
-    <div id="ev-tests" aria-live="polite"><p class="muted">Running the tests…</p></div>
-    <div class="card"><div class="card-title">Catch rate against Compliance's historical findings — retrospective</div>
-      <p class="ev-warn"><b>Read this first.</b> These checks were written after seeing these findings, so this figure is not an independent accuracy rate (Nabat design rule, CLAUDE.md §7.4).
-      The precheck never reads the findings file (see the test “The rules code never reads a later-stage column”). The exports may not hold the values first submitted, so this shows the checks are consistent with the record, not that each issue would have been caught early.</p>
-      <p>Compliance recorded <b>${cr.findings}</b> findings on <b>${cr.apps}</b> applications. For <b>${cr.related}</b> of them (${pct(cr.related, cr.findings)}), the precheck raises a flag of the related kind on the same application.</p>
-      <table class="t small"><thead><tr><th>Finding type (historical)</th><th class="num">Findings</th><th class="num">Related flag raised</th><th>Checks counted as related</th></tr></thead><tbody>
-      ${cr.rows.map(t => `<tr><td>${esc(t.type)}</td><td class="num">${t.findings}</td><td class="num">${t.related} (${pct(t.related, t.findings)})</td><td class="small">${esc(t.checks)}</td></tr>`).join("")}</tbody></table>
-      <p>The other way round: of the <b>${cr.noFinding}</b> sent applications with no recorded finding, the precheck flags <b>${cr.extra}</b>. Of those, <b>${cr.extraApprover}</b> are only routed to an approver (for example, a higher-risk industry or a Kuwait-incorporated business), which the policy asks for whether or not anything is wrong. The rest are recorded differences or gaps for staff to confirm.</p>
-      ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02"), R.fileLink("P01")])}</div>`;
-  $("#ev-rerun").addEventListener("click", () => runTests());
-  runTests();
-
-  async function runTests() {
-    const btn = $("#ev-rerun"), box = $("#ev-tests");
-    if (!btn || !box) return;
-    btn.disabled = true; btn.textContent = "Running…";
-    const results = await runEvidence();
-    if (location.hash.split("?")[0] !== "#/evidence" || !document.body.contains(box)) return;
-    const passed = results.filter(r => r.pass).length;
-    $("#ev-score").textContent = `${passed} / ${results.length}`;
-    $("#ev-score-note").textContent = passed === results.length ? `All passed, run at ${new Date().toLocaleTimeString()}` : `${results.length - passed} failed, run at ${new Date().toLocaleTimeString()}`;
-    const groups = [...new Set(results.map(r => r.group))];
-    box.innerHTML = groups.map(g => {
-      const list = results.filter(r => r.group === g);
-      return `<h2>${esc(g)} <span class="muted small">${list.filter(r => r.pass).length} of ${list.length} pass</span></h2>
-        <ol class="ev-list">${list.map(r => `<li class="ev-test ${r.pass ? "ev-pass" : "ev-fail"}">
-          <div class="ev-head"><span class="ev-pill">${r.pass ? "Pass" : "Fail"}</span> <b>${esc(r.title)}</b></div>
-          <dl class="ev-dl"><dt>Tried</dt><dd>${esc(r.input)}</dd><dt>Expected</dt><dd>${esc(r.expect)}</dd><dt>Result</dt><dd>${esc(r.result)}</dd>
-          <dt>Rule</dt><dd>${[...r.refs.map(R.refLink), r.source ? esc(r.source.startsWith("CLAUDE.md") ? `Nabat design rule (${r.source}), not a bank policy` : r.source) : ""].filter(Boolean).join(" · ") || "—"}</dd></dl></li>`).join("")}</ol>`;
-    }).join("");
-    btn.disabled = false; btn.textContent = "Run the tests again";
-  }
+// ---------- Tests and evidence (the page itself is in evidence.js, shared with the Lovable app) ----------
+function evidencePage() {
+  renderEvidence(main());
 }
 
 // ---------- About ----------
