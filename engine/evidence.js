@@ -13,6 +13,8 @@ import { CONCEPTS } from "./fields.js";
 import * as R from "./render.js";
 import { fromIntent, reply, wordingHelp, setWordingHelp, checkWriting } from "./ai.js";
 import { renderAdmin, activityCsv, LOG_FIELDS } from "./accounts.js";
+import { checkReview, outcomeOf, staffCheckBox, checkCell, flagsOf, OUTCOMES } from "./checks.js";
+import { REVIEWS } from "./data.js";
 
 const D07_4 = { doc: "D07", label: "Eligibility policy §4 (72-hour standard)", page: 3 };
 const text = html => String(html).replace(/<[^>]+>/g, " ")
@@ -646,6 +648,67 @@ export const TESTS = [
       const risky = csv.split(/,|\r\n/).filter(c => /^"?[=+\-@]/.test(c)).length;
       const ok = lines[0] === LOG_FIELDS.join(",") && risky === 0 && csv.includes('"a ""quoted"", two-line\nnote"') && lines.length === rows.length + 2;
       return { pass: ok, result: `Header ${lines[0] === LOG_FIELDS.join(",") ? "matches" : "differs"}; ${risky} cells could run as formulas; quoted note ${csv.includes('"a ""quoted"", two-line\nnote"') ? "kept in one cell" : "split"}.` };
+    },
+  },
+
+  // ---------------- Staff checks ----------------
+  {
+    group: "Staff checks", title: "A staff check is saved as an ordinary review the reviews table accepts",
+    input: "Both staff checks drawn up for every application the precheck flags, with a comment",
+    expect: "Every one has a status, next owner and lengths the table's own rules allow, is handed to Compliance (the senior compliance officer when a finding is theirs), lists the findings checked, and reads back as the same check.", refs: [REF.d07_7], source: "js/checks.js (checkReview, outcomeOf)",
+    run() {
+      const flagged = allPrechecks().filter(r => flagsOf(r).length);
+      const STAT = ["Open — action needed", "Waiting for applicant", "Handed to next owner", "Resolved — no further action"];
+      let bad = 0, senior = 0, seniorOk = 0;
+      for (const r of flagged) for (const k of Object.keys(OUTCOMES)) {
+        const v = checkReview(r.app, k, "Confirmed the monthly volumes by phone.", { full_name: "Test Officer", job_role: "Service officer" });
+        const ok = STAT.includes(v.review_status) && ROLES.includes(v.next_owner) && v.next_action.length <= 300 && v.related_checks.length <= 600
+          && v.note.trim().length >= 5 && v.note.length <= 4000 && outcomeOf(v) === k && v.note.includes(`Findings checked (${flagsOf(r).length})`)
+          && v.application_id === r.app.application_id && v.applicant_id === r.app.applicant_id;
+        if (!ok) bad++;
+        if (flagsOf(r).some(i => i.owner === "Senior compliance officer")) { senior++; if (v.next_owner === "Senior compliance officer") seniorOk++; }
+      }
+      const other = outcomeOf({ review_status: "Handed to next owner", next_action: "Ask the applicant to confirm volumes" });
+      return { pass: flagged.length > 0 && bad === 0 && senior === seniorOk && other === "", result: `${flagged.length * 2} staff checks on ${flagged.length} flagged applications: ${bad} the table would refuse or misread; ${seniorOk / 2} of ${senior / 2} applications with a senior finding are handed to the senior compliance officer; an ordinary handover reads as ${other ? `“${other}”` : "no staff check"}.` };
+    },
+  },
+  {
+    group: "Staff checks", title: "Only flagged applications get the two buttons, and none is called compliant",
+    input: "The staff check box for every application, drawn as if reviews could be saved",
+    expect: "Flagged: both buttons. No findings: “No discrepancy found in the checks performed” and no buttons. No box says compliant, approved, cleared or safe to open.", refs: [REF.d07_7], source: "js/checks.js (staffCheckBox)",
+    run() {
+      const before = REVIEWS.canWrite;
+      let flaggedOk = 0, cleanOk = 0, flaggedN = 0, cleanN = 0, banned = 0;
+      try {
+        REVIEWS.canWrite = true;
+        for (const r of allPrechecks()) {
+          const h = staffCheckBox(r.app), btns = (h.match(/data-outcome="/g) || []).length;
+          if (/\b(compliant|approved|cleared|safe to open)\b/i.test(text(h).replace(/doesn't approve or refuse/g, ""))) banned++;
+          if (flagsOf(r).length) { flaggedN++; if (btns === 2) flaggedOk++; }
+          else { cleanN++; if (btns === 0 && text(h).includes("No discrepancy found in the checks performed")) cleanOk++; }
+        }
+      } finally { REVIEWS.canWrite = before; }
+      return { pass: flaggedOk === flaggedN && cleanOk === cleanN && cleanN > 0 && banned === 0, result: `${flaggedOk} of ${flaggedN} flagged have both buttons; ${cleanOk} of ${cleanN} without findings say “No discrepancy found” with no buttons; ${banned} boxes use a banned word.` };
+    },
+  },
+  {
+    group: "Staff checks", title: "The worklist shows each application's latest staff check",
+    input: "A test copy of the reviews in memory: one application with an older “needs clarification” check and a newer “ready” check, one with an ordinary review only",
+    expect: "The first shows “Ready for Compliance decision” (the newest check); the second shows “Not checked yet”. The real reviews are put back afterwards.", refs: [], source: "js/checks.js (checkCell), js/render.js (worklistTable)",
+    run() {
+      const [a, b] = allPrechecks().filter(r => flagsOf(r).length).slice(0, 2).map(r => r.app);
+      const saved = new Map([[a.application_id, DB.reviewsByApp.get(a.application_id)], [b.application_id, DB.reviewsByApp.get(b.application_id)]]);
+      try {
+        const mk = (app, k, at) => ({ ...checkReview(app, k), reviewer_name: "Test Officer", reviewer_role: "Service officer", recorded_at: at });
+        DB.reviewsByApp.set(a.application_id, [mk(a, "ready", "2026-12-11 10:00:00"), mk(a, "clarify", "2026-12-10 10:00:00")]);
+        DB.reviewsByApp.set(b.application_id, [{ application_id: b.application_id, review_status: "Open — action needed", next_action: "", recorded_at: "2026-12-11 09:00:00" }]);
+        const ca = text(checkCell(a.application_id)), cb = text(checkCell(b.application_id));
+        const table = text(R.worklistTable(allPrechecks().filter(r => r.app === a)));
+        const ok = ca.startsWith(OUTCOMES.ready.short) && cb === "Not checked yet" && table.includes("Staff check") && table.includes(OUTCOMES.ready.short);
+        return { pass: ok, result: `${a.application_id}: “${ca}”. ${b.application_id}: “${cb}”. Worklist ${table.includes("Staff check") ? "has" : "lacks"} the Staff check column.` };
+      } finally {
+        for (const [id, list] of saved) list ? DB.reviewsByApp.set(id, list) : DB.reviewsByApp.delete(id);
+      }
     },
   },
 ];

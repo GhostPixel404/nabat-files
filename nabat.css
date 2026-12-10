@@ -553,6 +553,20 @@ table.sbs tr.diffcol td:first-child { font-weight: 650; }
 .signin-help { font-size: 13.5px; color: var(--nb-ink-2); line-height: 1.5; }
 .signin-ok { padding: 10px 12px; border-radius: 10px; background: var(--nb-brand-50); border: 1px solid var(--nb-brand-100); color: var(--nb-brand-ink); font-size: 13.5px; font-weight: 500; line-height: 1.5; }
 .saving-as { margin: 10px 0 4px; padding: 8px 12px; border-radius: var(--nb-r-sm); background: var(--nb-surface-2); border: 1px solid var(--nb-border-2); font-size: 13.5px; }
+
+/* Staff check: two recorded outcomes for an application the precheck flags */
+.staff-check .staff-check-form { display: grid; gap: 10px; margin-top: 6px; }
+.staff-check .staff-check-form label { display: grid; gap: 4px; }
+.check-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.check-actions button { min-height: 44px; }
+.check-tag { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.35; padding: 3px 10px; border-radius: 10px; }
+.check-tag.check-ready { background: var(--nb-brand-50); color: var(--nb-brand-ink); }
+.check-tag.check-clarify { background: var(--nb-c-mis); color: var(--nb-c-mis-t); }
+.check-last { margin: 10px 0; padding: 8px 12px; border-radius: var(--nb-r-sm); border: 1px solid var(--nb-border-2); background: var(--nb-surface-2); font-size: 13.5px; }
+.check-last.check-ready { box-shadow: inset 3px 0 0 var(--nb-brand); }
+.check-last.check-clarify { box-shadow: inset 3px 0 0 var(--nb-c-mis-d); }
+.staff-line { margin: 4px 0 0; font-size: 13.5px; color: var(--nb-ink-2); }
+@media (max-width: 640px) { .check-actions button { flex: 1 1 100%; } }
 .staff-add { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; margin: 12px 0 8px; }
 .staff-add label:not(.chk) { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--nb-ink-2); flex: 1 1 170px; }
 .staff-add label.chk { margin: 0 4px 10px 0; }

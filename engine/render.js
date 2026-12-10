@@ -5,6 +5,7 @@ import { DB, FILES, DOCS, pdfUrl, fileUrl } from "./data.js";
 import { esc, show, aed, fmtNum, num } from "./util.js";
 import { CATEGORY, LANES, precheckById, precheck } from "./rules.js";
 import { CONCEPTS, GROUPS } from "./fields.js";
+import { checkCell, staffCheckBox } from "./checks.js";
 
 export const refLink = r => r.doc
   ? `<a href="${esc(pdfUrl(r.doc, r.page))}" target="_blank" rel="noopener">${esc(r.label)}, p. ${esc(r.page)}</a>`
@@ -163,6 +164,7 @@ export function fullCase(app, opts = {}) {
   const res = precheckById(app.application_id);
   return `${caseHeader(app, { onPage: !!opts.withForm })}
     ${precheckCard(res, { compact: true })}
+    ${opts.withForm ? `<div id="staff-check-slot">${staffCheckBox(app)}</div>` : ""}
     ${findingsBlock(app)}
     ${reviewsBlock(app, opts)}
     <div class="card"><div class="card-title">All recorded details</div>
@@ -197,9 +199,10 @@ export function worklistTable(list, { limit = 1000, showNames = false } = {}) {
       <td>${esc(r.app.application_status)}</td><td>${lanes}</td>
       <td>${flags.slice(0, 4).map(i => `<div>${badge(i.category)} ${esc(i.title)}</div>`).join("")}${flags.length > 4 ? `<div class="muted small">+${flags.length - 4} more</div>` : ""}</td>
       <td>${esc(r.owners.join(", "))}</td>
+      <td>${checkCell(r.app.application_id)}</td>
       <td>${latest ? `${esc(latest.review_status)}<div class="small muted">→ ${esc(latest.next_owner || "—")}</div>` : '<span class="muted">none</span>'}</td></tr>`;
   }).join("");
-  return `<div class="table-wrap"><table class="t"><thead><tr><th>Application</th><th>Status (export)</th><th>Lane</th><th>What needs attention</th><th>Next owner(s)</th><th>Latest review</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="table-wrap"><table class="t"><thead><tr><th>Application</th><th>Status (export)</th><th>Lane</th><th>What needs attention</th><th>Next owner(s)</th><th>Staff check</th><th>Latest review</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${list.length > limit ? `<div class="muted small">Showing ${limit} of ${list.length}. <a href="#/attention">Open the full worklist</a>.</div>` : ""}`;
 }
 

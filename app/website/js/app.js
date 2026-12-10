@@ -4,6 +4,7 @@ import { checkInBrowser, browserSession, clearBrowserSession, accountsSettings, 
   takeLinkFromAddress, setNewPassword, accessToken, signOutAccount, MIN_PASSWORD,
   reopenedAfterLeaving, endOldSavedSession, rememberSignIn, otherTabSignedIn } from "./auth.js";
 import { renderAdmin, logCaseOpened } from "./accounts.js";
+import { mountStaffCheck, latestCheck, OUTCOMES } from "./checks.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
 import { statsAnswer } from "./chat.js";
@@ -81,13 +82,15 @@ function chatPage() {
 // ---------- Worklist ----------
 function attentionPage(params) {
   const all = allPrechecks();
-  const f = { lane: params.get("lane") || "", cat: params.get("cat") || "", owner: params.get("owner") || "", status: params.get("status") || "", check: params.get("check") || "", names: params.get("names") === "1" };
+  const f = { lane: params.get("lane") || "", cat: params.get("cat") || "", owner: params.get("owner") || "", status: params.get("status") || "", check: params.get("check") || "", staff: params.get("staff") || "", names: params.get("names") === "1" };
   let list = all.filter(r => r.flagged);
   if (f.lane) list = list.filter(r => r.lanes.has(f.lane));
   if (f.cat) list = list.filter(r => r.items.some(i => i.category === f.cat));
   if (f.owner) list = list.filter(r => r.owners.includes(f.owner));
   if (f.status) list = list.filter(r => r.app.application_status === f.status);
   if (f.check) list = list.filter(r => r.items.some(i => i.code === f.check));
+  const staffOf = r => latestCheck(r.app.application_id)?.outcome || "none";
+  if (f.staff) list = list.filter(r => staffOf(r) === f.staff);
   const laneOrder = r => (r.lanes.has("fix") ? 0 : 1);
   const statusOrder = s => ({ Sent: 0, "Started, not sent": 1, "Not started": 2 }[s] ?? 3);
   list.sort((a, b) => laneOrder(a) - laneOrder(b) || statusOrder(a.app.application_status) - statusOrder(b.app.application_status) || a.app.application_id.localeCompare(b.app.application_id));
@@ -96,6 +99,7 @@ function attentionPage(params) {
   const opt = (name, values, cur) => `<select name="${name}"><option value="">All</option>${values.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const statuses = [...new Set(all.map(r => r.app.application_status))];
   const flagged = all.filter(r => r.flagged);
+  const staffN = k => flagged.filter(r => staffOf(r) === k).length;
   main().innerHTML = `<h1>Needs attention</h1>
     <p class="lead">Every application run through the rule-based precheck, grouped by who acts next. Click a number to filter.</p>
     <div class="kpis">
@@ -109,9 +113,11 @@ function attentionPage(params) {
       <label>Next owner ${opt("owner", ROLES.map(r => [r, r]), f.owner)}</label>
       <label>Status (export) ${opt("status", statuses.map(s => [s, s]), f.status)}</label>
       <label>Check ${opt("check", [...codes.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => [c, `${c} (${n})`]), f.check)}</label>
+      <label>Staff check ${opt("staff", [["none", "Not checked yet"], ["ready", OUTCOMES.ready.short], ["clarify", OUTCOMES.clarify.short]], f.staff)}</label>
       <label class="chk"><input type="checkbox" name="names" value="1" ${f.names ? "checked" : ""}> Show legal names</label>
     </form>
-    <p class="count-line"><b>${list.length}</b> applications shown. Sorted by lane, then status (sent first). No scores: a flag means a person should look.</p>
+    <p class="staff-line">Staff checks on flagged applications: <a href="#/attention?staff=ready">${staffN("ready")} ready for Compliance decision</a> · <a href="#/attention?staff=clarify">${staffN("clarify")} need${staffN("clarify") === 1 ? "s" : ""} Compliance clarification</a> · <a href="#/attention?staff=none">${staffN("none")} not checked yet</a></p>
+    <p class="count-line"><b>${list.length}</b> application${list.length === 1 ? "" : "s"} shown. Sorted by lane, then status (sent first). No scores: a flag means a person should look.</p>
     ${R.worklistTable(list, { limit: 400, showNames: f.names })}
     ${R.references([R.fileLink("H02"), R.fileLink("P01"), R.fileLink("C01"), R.fileLink("C02"), R.refLink(REF.d07_2_2), R.refLink(REF.d07_2_3), R.refLink(REF.d07_2_4), R.refLink(REF.d07_7)])}`;
   $("#wf").addEventListener("change", e => {
@@ -133,6 +139,9 @@ function casePage(id, focusReview) {
     return;
   }
   main().innerHTML = R.fullCase(app, { withForm: true, canWrite: REVIEWS.canWrite, openGroups: ["business", "licence", "accounts", "countries", "sectors", "in", "out"] });
+  mountStaffCheck(document.getElementById("staff-check-slot"), id, {
+    onSaved: (saved, outcome) => { casePage(id); toast(`Staff check saved: ${OUTCOMES[outcome].short}${saved?.review_id ? ` (review ${saved.review_id})` : ""}`); },
+  });
   if (ACCOUNTS) logCaseOpened(id, "case page");
   if (focusReview) document.getElementById("reviews")?.scrollIntoView({ block: "start" });
 }
