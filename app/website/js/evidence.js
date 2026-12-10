@@ -12,7 +12,6 @@ import * as R from "./render.js";
 import { fromIntent, reply, wordingHelp, setWordingHelp, checkWriting } from "./ai.js";
 import { renderAdmin, activityCsv, LOG_FIELDS } from "./accounts.js";
 import { checkReview, outcomeOf, staffCheckBox, checkCell, flagsOf, OUTCOMES } from "./checks.js";
-import { REVIEWS } from "./data.js";
 
 const D07_4 = { doc: "D07", label: "Eligibility policy §4 (72-hour standard)", page: 3 };
 const text = html => String(html).replace(/<[^>]+>/g, " ")
@@ -675,17 +674,13 @@ export const TESTS = [
     input: "The staff check box for every application, drawn as if reviews could be saved",
     expect: "Flagged: both buttons. No findings: “No discrepancy found in the checks performed” and no buttons. No box says compliant, approved, cleared or safe to open.", refs: [REF.d07_7], source: "js/checks.js (staffCheckBox)",
     run() {
-      const before = REVIEWS.canWrite;
       let flaggedOk = 0, cleanOk = 0, flaggedN = 0, cleanN = 0, banned = 0;
-      try {
-        REVIEWS.canWrite = true;
-        for (const r of allPrechecks()) {
-          const h = staffCheckBox(r.app), btns = (h.match(/data-outcome="/g) || []).length;
-          if (/\b(compliant|approved|cleared|safe to open)\b/i.test(text(h).replace(/doesn't approve or refuse/g, ""))) banned++;
-          if (flagsOf(r).length) { flaggedN++; if (btns === 2) flaggedOk++; }
-          else { cleanN++; if (btns === 0 && text(h).includes("No discrepancy found in the checks performed")) cleanOk++; }
-        }
-      } finally { REVIEWS.canWrite = before; }
+      for (const r of allPrechecks()) {
+        const h = staffCheckBox(r.app, { canSave: true }), btns = (h.match(/data-outcome="/g) || []).length;
+        if (/\b(compliant|approved|cleared|safe to open)\b/i.test(text(h).replace(/doesn't approve or refuse/g, ""))) banned++;
+        if (flagsOf(r).length) { flaggedN++; if (btns === 2) flaggedOk++; }
+        else { cleanN++; if (btns === 0 && text(h).includes("No discrepancy found in the checks performed")) cleanOk++; }
+      }
       return { pass: flaggedOk === flaggedN && cleanOk === cleanN && cleanN > 0 && banned === 0, result: `${flaggedOk} of ${flaggedN} flagged have both buttons; ${cleanOk} of ${cleanN} without findings say “No discrepancy found” with no buttons; ${banned} boxes use a banned word.` };
     },
   },

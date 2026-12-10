@@ -6,7 +6,8 @@
 // review, so the local app, the GitHub site and the Lovable app all show it. It records a person's check: it never
 // approves, refuses or clears anything. Compliance makes the final decision (D07 §7).
 import { esc } from "./util.js";
-import { DB, REVIEWS, FILES, saveReview } from "./data.js";
+import { DB, FILES } from "./data.js";
+import * as D from "./data.js";   // as a namespace: the Lovable copy of data.js has no REVIEWS or saveReview
 import { CATEGORY, LANES, REF, ROLES, precheckById } from "./rules.js";
 import { account, accountsSettings, accessToken } from "./auth.js";
 import { refLink } from "./render.js";
@@ -75,11 +76,12 @@ export function checkReview(app, outcome, comment = "", who = null) {
 
 // Can this app record a check? Through its own reviews store (shared table or local server), or, in the Lovable app,
 // straight to the table with the signed-in person's session.
-const canRecord = () => REVIEWS.canWrite || !!account();
+const ownStore = () => !!D.REVIEWS?.canWrite;
+const canRecord = () => ownStore() || !!account();
 
 // Saves a staff check and returns the saved review row.
 export async function saveCheck(review) {
-  if (REVIEWS.canWrite) return saveReview(review);
+  if (ownStore()) return D.saveReview(review);
   const c = await accountsSettings();
   if (!account() || !c) throw new Error(FILES.R01?.problem || "Recording a staff check needs a signed-in staff account or the local Nabat server.");
   const token = await accessToken();
@@ -110,7 +112,7 @@ const lastLine = last => last ? `<div class="check-last check-${last.outcome}">L
   <span class="muted small">· ${esc(last.review.reviewer_name)} (${esc(last.review.reviewer_role)}), ${esc(last.review.recorded_at)} · handed to ${esc(last.review.next_owner)}</span></div>` : "";
 
 // The staff check box for one application (HTML). mountStaffCheck() draws it and makes its buttons work.
-export function staffCheckBox(app) {
+export function staffCheckBox(app, { canSave = canRecord() } = {}) {
   const res = precheckById(app.application_id);
   if (!res) return "";
   const flags = flagsOf(res);
@@ -125,7 +127,7 @@ export function staffCheckBox(app) {
   const chips = ["approver", "fix"].filter(nOf).map(l => `<span class="lane lane-${l}">${nOf(l)} · ${esc(LANES[l])}</span>`).join("");
   const me = account();
   const owner = checkOwner(res);
-  const form = !canRecord()
+  const form = !canSave
     ? `<div class="notice">${esc(FILES.R01?.problem || "Recording a staff check needs a signed-in staff account or the local Nabat server.")}</div>`
     : `<form class="staff-check-form" data-app="${esc(app.application_id)}" novalidate>
       ${me ? `<p class="saving-as">Saving as <b>${esc(me.full_name)}</b>, ${esc(me.job_role)} <span class="muted">(${esc(me.email)})</span>.</p>`
