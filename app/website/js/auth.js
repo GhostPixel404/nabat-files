@@ -6,6 +6,46 @@ const AUTH_URL = new URL("../auth.json", import.meta.url).href;
 const KEY = "nabat.signedIn";
 const HOURS = 12;
 
+// ---------- Signed out when the site is closed ----------
+// Sign-ins are kept in sessionStorage: it belongs to one browser tab, survives a refresh, and is deleted when the tab
+// (or the browser) is closed. A browser that reopens closed tabs can bring sessionStorage back, so the time this tab
+// last left Nabat is noted too: a sign-in that comes back more than REOPEN_SECONDS after leaving is dropped.
+const LEFT_KEY = "nabat.leftAt", CLOSED_KEY = "nabat.closed";
+const REOPEN_SECONDS = 60;
+const tab = () => { try { return globalThis.sessionStorage || null; } catch { return null; } };
+const leftTooLong = () => {
+  const t = Number(tab()?.getItem(LEFT_KEY));
+  return t > 0 && Date.now() - t > REOPEN_SECONDS * 1000;
+};
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("pagehide", () => tab()?.setItem(LEFT_KEY, String(Date.now())));
+  // Back to a page the browser kept in memory (the Back button), after being away: start again, signed out.
+  window.addEventListener("pageshow", e => {
+    if (e.persisted && leftTooLong()) { tab()?.setItem(CLOSED_KEY, "1"); location.reload(); }
+  });
+}
+
+// Call once when the page starts, before reading any sign-in. True when this tab is coming back after Nabat was
+// closed or left for more than a minute, so its sign-in must be dropped. A refresh is quicker than that.
+export function reopenedAfterLeaving() {
+  const t = tab();
+  const r = t?.getItem(CLOSED_KEY) === "1" || leftTooLong();
+  t?.removeItem(CLOSED_KEY);
+  t?.removeItem(LEFT_KEY);
+  return r;
+}
+
+// Before this change, sign-ins were kept in localStorage, which survives closing the browser. Remove any left there.
+let oldToken = null;
+try {
+  const ls = globalThis.localStorage;
+  if (ls) {
+    oldToken = JSON.parse(ls.getItem("nabat.account") || "null")?.access_token || null;
+    ls.removeItem("nabat.account");
+    ls.removeItem(KEY);
+  }
+} catch { /* storage blocked or unreadable: nothing to remove */ }
+
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 const unhex = h => new Uint8Array(String(h).match(/../g).map(x => parseInt(x, 16)));
 
@@ -25,14 +65,19 @@ export async function checkInBrowser(username, password) {
     await new Promise(r => setTimeout(r, 800));
     throw new Error("Wrong username or password.");
   }
-  localStorage.setItem(KEY, JSON.stringify({ user: a.username, until: Date.now() + HOURS * 3600e3 }));
+  rememberSignIn(a.username);
   return a.username;
+}
+
+// Notes in this tab that the old shared login is signed in (with the local server, after the server checked it).
+export function rememberSignIn(user) {
+  tab()?.setItem(KEY, JSON.stringify({ user, until: Date.now() + HOURS * 3600e3 }));
 }
 
 // The signed-in username, or null when nobody is signed in on this browser or the sign-in has expired.
 export function browserSession() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    const s = JSON.parse(tab()?.getItem(KEY) || "null");
     return s && s.until > Date.now() ? s.user : null;
   } catch {
     return null;
@@ -40,7 +85,24 @@ export function browserSession() {
 }
 
 export function clearBrowserSession() {
-  localStorage.removeItem(KEY);
+  tab()?.removeItem(KEY);
+}
+
+// ---------- Other open Nabat tabs ----------
+// With the local server, one sign-in cookie serves every tab of the browser. A tab that opens without a sign-in of
+// its own ends the server's sign-in only when no other Nabat tab is signed in, so one tab never signs out another.
+const ASK = "anyone signed in?", HERE = "signed in";
+const listener = typeof window !== "undefined" && typeof BroadcastChannel === "function" ? new BroadcastChannel("nabat.tabs") : null;
+if (listener) listener.onmessage = e => { if (e.data === ASK && (account() || browserSession())) listener.postMessage(HERE); };
+export function otherTabSignedIn(ms = 400) {
+  if (!listener) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const ask = new BroadcastChannel("nabat.tabs");
+    const done = v => { clearTimeout(timer); ask.close(); resolve(v); };
+    const timer = setTimeout(() => done(false), ms);
+    ask.onmessage = e => { if (e.data === HERE) done(true); };
+    ask.postMessage(ASK);
+  });
 }
 
 // ---------- Staff accounts (Lovable Cloud) ----------
@@ -78,10 +140,10 @@ export function connect({ url, key, getToken, me } = {}) {
 
 const tidyMe = m => ({ email: String(m.email || "").toLowerCase(), full_name: String(m.full_name || ""), job_role: String(m.job_role || ""), is_admin: m.is_admin === true });
 function readSession() {
-  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
+  try { return JSON.parse(tab()?.getItem(SESSION_KEY) || "null"); } catch { return null; }
 }
-function saveSession(s) { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
-export function forgetAccount() { localStorage.removeItem(SESSION_KEY); }
+function saveSession(s) { tab()?.setItem(SESSION_KEY, JSON.stringify(s)); }
+export function forgetAccount() { tab()?.removeItem(SESSION_KEY); }
 
 // The signed-in staff member ({ email, full_name, job_role, is_admin }), or null.
 export function account() {
@@ -109,6 +171,13 @@ async function cloudCall(path, { method = "GET", body, token, headers = {} } = {
     throw e;
   }
   return data;
+}
+
+// Ends, at the Cloud, the session that an earlier version kept in localStorage (removed above). Best effort.
+export async function endOldSavedSession() {
+  const t = oldToken;
+  oldToken = null;
+  if (t && !lovable) await cloudCall("/auth/v1/logout?scope=local", { method: "POST", token: t }).catch(() => {});
 }
 
 // Plain-language messages for the sign-in service's errors.
@@ -218,10 +287,11 @@ export async function accessToken() {
   }
 }
 
-export async function signOutAccount(token) {
+// scope "global" (the Sign out button) ends every session of this account; "local" ends only this tab's.
+export async function signOutAccount(token, scope = "global") {
   const t = token || readSession()?.access_token;
   forgetAccount();
-  if (t && !lovable) await cloudCall("/auth/v1/logout", { method: "POST", token: t }).catch(() => {});
+  if (t && !lovable) await cloudCall(`/auth/v1/logout?scope=${scope === "local" ? "local" : "global"}`, { method: "POST", token: t }).catch(() => {});
 }
 
 // Reads the staff list again for the signed-in person (their name, role or admin status may have changed, or they

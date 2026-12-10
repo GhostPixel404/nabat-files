@@ -1,7 +1,8 @@
 // Page routing and interaction.
 import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
 import { checkInBrowser, browserSession, clearBrowserSession, accountsSettings, account, checkAccount, signIn, signUp, sendPasswordReset,
-  takeLinkFromAddress, setNewPassword, accessToken, signOutAccount, MIN_PASSWORD } from "./auth.js";
+  takeLinkFromAddress, setNewPassword, accessToken, signOutAccount, MIN_PASSWORD,
+  reopenedAfterLeaving, endOldSavedSession, rememberSignIn, otherTabSignedIn } from "./auth.js";
 import { renderAdmin, logCaseOpened } from "./accounts.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
@@ -373,6 +374,7 @@ function showSignIn(opts = {}) {
     err.hidden = true; btn.disabled = true; btn.textContent = "Signing in…";
     try {
       const user = SERVER.ok ? await serverLogin(username, password) : await checkInBrowser(username, password);
+      if (SERVER.ok) rememberSignIn(user);               // the server's sign-in lasts only as long as this tab's
       wrap.remove();
       document.body.classList.remove("signed-out");
       await openApp(user);
@@ -484,12 +486,18 @@ $("#signout").addEventListener("click", async () => {
 
 (async function start() {
   window.__nabatStarted = true;  // stops the "how to start" notice in index.html
+  const reopened = reopenedAfterLeaving();                 // back after Nabat was closed: sign in again
   initAppearance();
   try {
     SERVER = await serverStatus();
     ACCOUNTS = !!(await accountsSettings());
-    if (ACCOUNTS) return await startWithAccounts();
-    const user = SERVER.ok ? (SERVER.signedIn ? SERVER.user : null) : browserSession();
+    if (ACCOUNTS) return await startWithAccounts(reopened);
+    if (reopened) clearBrowserSession();
+    let user = SERVER.ok ? (SERVER.signedIn ? SERVER.user : null) : browserSession();
+    if (user && SERVER.ok && !browserSession()) {           // signed in at the server, but not in this tab
+      if (!(await otherTabSignedIn())) await serverLogout();
+      user = null;
+    }
     if (!user) return showSignIn();
     await openApp(user);
   } catch (e) {
@@ -497,8 +505,13 @@ $("#signout").addEventListener("click", async () => {
   }
 })();
 
-async function startWithAccounts() {
+// Each tab has its own sign-in, which ends when the tab is closed (auth.js keeps it in sessionStorage).
+async function startWithAccounts(reopened) {
+  if (reopened) await signOutAccount(null, "local");       // Nabat was closed and this tab brought back: end its sign-in
+  endOldSavedSession();                                     // a sign-in an earlier version kept after closing (best effort)
   const link = await takeLinkFromAddress();                // back from an emailed link (confirm email, new password)
+  // The server's sign-in ends too, unless another open Nabat tab is still signed in (they share it).
+  if (!account() && SERVER.ok && SERVER.signedIn && !(await otherTabSignedIn())) await serverLogout();
   if (link?.error) return showAccountSignIn({ notice: link.error });
   if (link?.type === "recovery") return showAccountSignIn({ mode: "newpw" });
   if (!account()) return showAccountSignIn();
