@@ -2,6 +2,7 @@
 // The Lovable app loads it at startup. Do not edit it here: rebuild and publish again.
 // Loads every source file from the site that hosts this engine (data/ and docs/). Nothing else is used as data.
 import { parseCSV } from "./util.js";
+import { accessToken } from "./auth.js";
 
 export const ROOT = new URL("..", import.meta.url).href.replace(/\/$/, "");  // the site this file is served from
 export const FILES = {
@@ -79,7 +80,7 @@ export async function loadAll(onProgress = () => {}) {
 // ---------- Reviews (Lovable Cloud) ----------
 // Reviews live in the Lovable Cloud table application_reviews. The app reads the rows and passes them here.
 export const REVIEW_FIELDS = ["review_id", "recorded_at", "application_id", "applicant_id", "reviewer_name", "reviewer_role",
-  "review_status", "related_checks", "note", "next_owner", "next_action"];
+  "review_status", "related_checks", "note", "next_owner", "next_action", "reviewer_email"];
 const two = n => String(n).padStart(2, "0");
 const localTime = v => {
   const d = new Date(v);

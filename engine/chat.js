@@ -134,8 +134,10 @@ export function answerInfo(qRaw, opts = {}) {
   const noted = r => (note ? { ...r, html: note + r.html } : r);
 
   // ---- Requests to decide or act, and attempts to change the rules ----
+  // The cases an answer shows (for the "case opened" entry in the activity log).
+  const shown = list => ({ cases: [...new Set(list.map(a => (a.application_id === "(none)" ? a.applicant_id : a.application_id)))] });
   const boundary = boundaryAnswer(q, ids);
-  if (boundary) return noted(out(boundary, "boundary"));
+  if (boundary) return { ...noted(out(boundary, "boundary")), cases: [...ids.apps, ...ids.applicants] };
 
   // ---- Questions about a specific application or applicant ----
   if (ids.apps.length || ids.applicants.length) {
@@ -166,13 +168,13 @@ export function answerInfo(qRaw, opts = {}) {
     const special = W.findings.test(t) || W.reviews.test(t) || W.precheck.test(t) || W.preform.test(t) || workedIn(t).length;
     if (apps.length >= 2 && !special && (concepts.length || W.cases.test(t))) {
       const sbs = sideBySide(apps, concepts.length ? concepts : null);
-      return noted(out(parts.join("") + sbs.html, "case:multi", true, sbs.facts));
+      return { ...noted(out(parts.join("") + sbs.html, "case:multi", true, sbs.facts)), ...shown(apps) };
     }
     const cases = apps.slice(0, 5).map(app => caseAnswer(app, q));
     parts.push(...cases.map(c => c.html));
     const intent = cases.length ? cases[0].intent : only ? "applicant-only" : "id-notfound";
     const facts = cases.length && cases.every(c => c.facts) ? cases.flatMap(c => c.facts) : null;
-    return noted(out(parts.join("<hr>"), "case:" + intent, intent !== "default" || !extraWords(q), facts));
+    return { ...noted(out(parts.join("<hr>"), "case:" + intent, intent !== "default" || !extraWords(q), facts)), ...shown(apps.slice(0, 5)), ...(only && !apps.length ? { cases: ids.applicants } : {}) };
   }
 
   // ---- Handover queue ----

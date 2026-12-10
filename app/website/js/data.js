@@ -1,5 +1,6 @@
 // Loads every source file from the Ghaf_Agent folder. Nothing else is used as data.
 import { parseCSV } from "./util.js";
+import { accessToken } from "./auth.js";
 
 export const ROOT = "..";            // website/ sits inside Ghaf_Agent/
 export const FILES = {
@@ -104,7 +105,9 @@ export async function loadReviews() {
 //   the table's own rules allow reading and adding reviews, never changing or deleting them.
 export const REVIEWS = { store: "file", canWrite: false, error: "", where: "Reviews/application_reviews.csv" };
 export const REVIEW_FIELDS = ["review_id", "recorded_at", "application_id", "applicant_id", "reviewer_name", "reviewer_role",
-  "review_status", "related_checks", "note", "next_owner", "next_action"];
+  "review_status", "related_checks", "note", "next_owner", "next_action", "reviewer_email"];
+// With staff accounts, Lovable Cloud fills in the reviewer's name, role and email from the staff list itself.
+const BY_CLOUD = ["reviewer_name", "reviewer_role", "reviewer_email"];
 const SHARED_CONFIG_URL = new URL("../shared_reviews.json", import.meta.url).href;
 let viaServer = false;
 let shared;                       // undefined: not read yet; null: no shared table
@@ -120,6 +123,7 @@ function useSharedTable() {
 
 // The Lovable Cloud project's address and publishable key (website/shared_reviews.json), or null.
 export const sharedSettings = () => sharedConfig();
+export const reviewsNeedAccounts = () => !!shared?.accounts;
 
 async function sharedConfig() {
   if (shared !== undefined) return shared;
@@ -136,13 +140,18 @@ async function sharedConfig() {
   if (!/^https?:\/\/[^/\s]+$/.test(url) || !String(c?.key || "").trim()) {
     throw new Error("website/shared_reviews.json is incomplete: it needs the table's address (url) and its publishable key (key).");
   }
-  shared = { url, key: String(c.key).trim(), table: String(c.table || "application_reviews") };
+  shared = { url, key: String(c.key).trim(), table: String(c.table || "application_reviews"), accounts: c.accounts === true };
   return shared;
 }
 
 async function sharedFetch(path, opts = {}) {
   const headers = { apikey: shared.key, ...(opts.headers || {}) };
-  if (shared.key.startsWith("eyJ")) headers.Authorization = `Bearer ${shared.key}`;   // older keys are JWTs and go here too
+  if (shared.accounts) {
+    // Staff accounts: the table only answers a signed-in member of staff, so every call carries their session.
+    const token = await accessToken();
+    if (!token) throw new Error("Your sign-in has ended. Reload the page and sign in again.");
+    headers.Authorization = `Bearer ${token}`;
+  } else if (shared.key.startsWith("eyJ")) headers.Authorization = `Bearer ${shared.key}`;   // older keys are JWTs and go here too
   let res;
   try {
     res = await fetch(`${shared.url}/rest/v1/${path}`, { ...opts, headers, cache: "no-store" });
@@ -160,7 +169,8 @@ async function sharedFetch(path, opts = {}) {
 async function sharedSelect() {
   const rows = [];
   for (let from = 0; ; from += 1000) {              // the table service sends at most 1000 rows at a time
-    const page = await sharedFetch(`${encodeURIComponent(shared.table)}?select=${REVIEW_FIELDS.join(",")}&order=recorded_at.asc&offset=${from}&limit=1000`);
+    const cols = shared.accounts ? REVIEW_FIELDS : REVIEW_FIELDS.filter(k => k !== "reviewer_email");   // the column comes with staff accounts
+    const page = await sharedFetch(`${encodeURIComponent(shared.table)}?select=${cols.join(",")}&order=recorded_at.asc&offset=${from}&limit=1000`);
     if (!Array.isArray(page)) throw new Error("The shared reviews table sent something unexpected.");
     rows.push(...page);
     if (page.length < 1000) return rows;
@@ -198,7 +208,8 @@ export async function serverStatus() {
 // Adds a review where reviews live. The shared table fills in review_id and recorded_at itself.
 export async function saveReview(review) {
   if (REVIEWS.store === "shared") {
-    const clean = Object.fromEntries(REVIEW_FIELDS.slice(2).map(k => [k, String(review[k] ?? "").replace(/\r\n?/g, "\n").trim()]));
+    const clean = Object.fromEntries(REVIEW_FIELDS.slice(2).filter(k => k !== "reviewer_email" && !(shared.accounts && BY_CLOUD.includes(k)))
+      .map(k => [k, String(review[k] ?? "").replace(/\r\n?/g, "\n").trim()]));
     const saved = await sharedFetch(encodeURIComponent(shared.table), {
       method: "POST",
       headers: { "Content-Type": "application/json", Prefer: "return=representation" },
@@ -219,11 +230,12 @@ export async function saveReview(review) {
 }
 
 // Sign-in with the local server: the server checks the password and sets a session cookie.
-export async function serverLogin(username, password) {
+// With staff accounts, the browser signs in to Lovable Cloud and gives the server its session token to check instead.
+export async function serverLogin(username, password, accessToken) {
   const r = await fetch(`${ROOT}/api/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify(accessToken ? { access_token: accessToken } : { username, password }),
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `Sign-in failed (HTTP ${r.status}).`);

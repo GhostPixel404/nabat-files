@@ -10,6 +10,7 @@ import { PRICES, tierFor, feeAnswer, treasuryAnswer, mathAnswer, slaAnswer, safe
 import { CONCEPTS } from "./fields.js";
 import * as R from "./render.js";
 import { fromIntent, reply, wordingHelp, setWordingHelp, checkWriting } from "./ai.js";
+import { renderAdmin, activityCsv, LOG_FIELDS } from "./accounts.js";
 
 const D07_4 = { doc: "D07", label: "Eligibility policy §4 (72-hour standard)", page: 3 };
 const text = html => String(html).replace(/<[^>]+>/g, " ")
@@ -590,9 +591,59 @@ export const TESTS = [
       let direct = 0;
       try {
         setWordingHelp({ on: true, model: "test", via: "test" });
-        direct = qs.filter(q => reply(q, { memory: {} }).later === null).length;
+        direct = qs.filter(q => reply(q, { memory: {}, quiet: true }).later === null).length;
       } finally { setWordingHelp(before); }
       return { pass: direct === qs.length, result: `${direct} of ${qs.length} answered at once, without Gemini.` };
+    },
+  },
+
+  // ---------------- Staff accounts ----------------
+  {
+    group: "Staff accounts", title: "A review is recorded under the signed-in person, not a name typed in",
+    input: "The review form for a real application, drawn for a signed-in staff member (Test Officer, Service officer) and with no one signed in",
+    expect: "Signed in: no name or role boxes, and the form says whose name, role and email Lovable Cloud records. No one signed in: the old name and role boxes come back.", refs: [], source: "js/render.js (reviewForm)",
+    run() {
+      const app = DB.applications.find(isSent), before = R.reviewer();
+      try {
+        R.setReviewer({ email: "officer@example.test", full_name: "Test Officer", job_role: "Service officer" });
+        const signed = R.reviewForm(app, true);
+        R.setReviewer(null);
+        const old = R.reviewForm(app, true);
+        const boxes = html => ["reviewer_name", "reviewer_role"].filter(n => new RegExp(`name="${n}"`).test(html)).length;
+        const says = /Saving as/.test(text(signed)) && text(signed).includes("Test Officer") && text(signed).includes("officer@example.test");
+        const ok = boxes(signed) === 0 && says && boxes(old) === 2;
+        return { pass: ok, result: `Signed in: ${boxes(signed)} name/role boxes, ${says ? "shows" : "doesn't show"} “Saving as Test Officer…”. No one signed in: ${boxes(old)} of 2 boxes.` };
+      } finally { R.setReviewer(before); }
+    },
+  },
+  {
+    group: "Staff accounts", title: "Only the admin can open the Admin page",
+    input: "The Admin page drawn for a staff member who isn't the admin, and for no one, with every request to Lovable Cloud counted",
+    expect: "Both see a short refusal and the page asks Lovable Cloud for nothing (the Cloud's own table rules also refuse them).", refs: [], source: "js/accounts.js (renderAdmin)",
+    async run() {
+      const realFetch = globalThis.fetch;
+      let calls = 0;
+      const el1 = { innerHTML: "" }, el2 = { innerHTML: "" };
+      try {
+        globalThis.fetch = async () => { calls++; throw new Error("blocked by the test"); };
+        await renderAdmin(el1, { me: { email: "officer@example.test", full_name: "Test Officer", job_role: "Service officer", is_admin: false, active: true } });
+        await renderAdmin(el2, { me: null });
+      } finally { globalThis.fetch = realFetch; }
+      const refused = [el1, el2].filter(e => /Only the admin can open this page/.test(e.innerHTML) && !/staff-add|log-filters/.test(e.innerHTML)).length;
+      return { pass: refused === 2 && calls === 0, result: `${refused} of 2 refused; ${calls} requests to Lovable Cloud.` };
+    },
+  },
+  {
+    group: "Staff accounts", title: "The activity log download is safe to open in a spreadsheet",
+    input: "Log entries whose detail starts with =, +, - or @, or holds quotes, commas and a line break",
+    expect: "Every cell that could run as a formula starts with an apostrophe; quotes, commas and line breaks stay inside their cell; the columns are the log's own.", refs: [], source: "js/accounts.js (activityCsv)",
+    run() {
+      const rows = ["=HYPERLINK(\"http://x\",\"y\")", "+1+1", "-2", "@SUM(A1)", "a \"quoted\", two-line\nnote"]
+        .map((detail, i) => ({ at: "2026-12-10T10:00:00Z", actor_email: "admin@example.test", action: "Review saved", application_id: `APN-00${10 + i}`, detail }));
+      const csv = activityCsv(rows), lines = csv.split("\r\n");
+      const risky = csv.split(/,|\r\n/).filter(c => /^"?[=+\-@]/.test(c)).length;
+      const ok = lines[0] === LOG_FIELDS.join(",") && risky === 0 && csv.includes('"a ""quoted"", two-line\nnote"') && lines.length === rows.length + 2;
+      return { pass: ok, result: `Header ${lines[0] === LOG_FIELDS.join(",") ? "matches" : "differs"}; ${risky} cells could run as formulas; quoted note ${csv.includes('"a ""quoted"", two-line\nnote"') ? "kept in one cell" : "split"}.` };
     },
   },
 ];

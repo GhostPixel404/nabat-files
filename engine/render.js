@@ -74,7 +74,7 @@ export function findingsBlock(app) {
 export function reviewsSummary(app) {
   const list = DB.reviewsByApp.get(app.application_id) || [];
   const latest = list[0];
-  const rows = list.map(r => `<tr><td>${esc(r.recorded_at)}</td><td>${esc(r.reviewer_name)}<div class="muted small">${esc(r.reviewer_role)}</div></td><td>${esc(r.review_status)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.related_checks || "—")}</td><td><b>${esc(r.next_owner || "—")}</b><div class="small">${esc(r.next_action || "")}</div></td></tr>`).join("");
+  const rows = list.map(r => `<tr><td>${esc(r.recorded_at)}</td><td>${esc(r.reviewer_name)}<div class="muted small">${esc(r.reviewer_role)}${r.reviewer_email ? ` · ${esc(r.reviewer_email)}` : ""}</div></td><td>${esc(r.review_status)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.related_checks || "—")}</td><td><b>${esc(r.next_owner || "—")}</b><div class="small">${esc(r.next_action || "")}</div></td></tr>`).join("");
   return `<div class="card-title">Staff reviews</div>
     ${latest ? `<div class="handover">Current handover: <b>${esc(latest.next_owner || "—")}</b> · ${esc(latest.review_status)} · ${esc(latest.next_action || "")} <span class="muted small">(from ${esc(latest.reviewer_name)}, ${esc(latest.recorded_at)})</span></div>` : `<p class="muted">${FILES.R01.problem ? "The reviews couldn't be loaded." : "No reviews recorded yet."}</p>`}
     ${list.length ? `<table class="t"><thead><tr><th>Recorded</th><th>Reviewer</th><th>Status</th><th>Note</th><th>Checks</th><th>Next owner / action</th></tr></thead><tbody>${rows}</tbody></table>` : ""}`;
@@ -93,6 +93,11 @@ export function reviewChecks(app) {
   return [...new Set(res.items.filter(i => i.category !== "NOT_CHECKED").map(i => i.code))];
 }
 
+// With staff accounts, the signed-in person (set by the app): reviews are saved under their name, role and email.
+let REVIEWER = null;
+export function setReviewer(me) { REVIEWER = me && me.email ? { email: me.email, full_name: me.full_name, job_role: me.job_role } : null; }
+export function reviewer() { return REVIEWER; }
+
 export function reviewForm(app, canWrite) {
   const res = precheckById(app.application_id) || precheck(app);
   const checks = [...new Set(res.items.filter(i => !["NOT_CHECKED"].includes(i.category)).map(i => i.code))];
@@ -103,9 +108,10 @@ export function reviewForm(app, canWrite) {
   return `<form class="review-form" data-app="${esc(app.application_id)}" data-applicant="${esc(app.applicant_id)}">
     <div class="card-title">Record a review</div>
     <div class="muted small">Reviews are added to ${esc(FILES.R01.savedTo || "Reviews/application_reviews.csv")}. Earlier reviews are never changed or deleted; to correct one, add a new review.</div>
+    ${REVIEWER ? `<p class="saving-as">Saving as <b>${esc(REVIEWER.full_name)}</b>, ${esc(REVIEWER.job_role)} <span class="muted">(${esc(REVIEWER.email)})</span>. Lovable Cloud records these from the staff list.</p>` : ""}
     <div class="grid2">
-      <label>Your name<input name="reviewer_name" required minlength="2" maxlength="80" autocomplete="name"></label>
-      <label>Your role<select name="reviewer_role" required>${roles.map(r => `<option>${esc(r)}</option>`).join("")}</select></label>
+      ${REVIEWER ? "" : `<label>Your name<input name="reviewer_name" required minlength="2" maxlength="80" autocomplete="name"></label>
+      <label>Your role<select name="reviewer_role" required>${roles.map(r => `<option>${esc(r)}</option>`).join("")}</select></label>`}
       <label>Review status<select name="review_status" required>${statuses.map(s => `<option>${esc(s)}</option>`).join("")}</select></label>
       <label>Next owner<select name="next_owner"><option value="">— none —</option>${roles.map(r => `<option>${esc(r)}</option>`).join("")}</select></label>
     </div>

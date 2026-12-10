@@ -476,6 +476,8 @@ body.signed-out .side, body.signed-out .shell { display: none; }
   .table-wrap { overflow-x: auto; }
   .table-wrap table.t th { position: static; }
   .filters label input:not([type=checkbox]) { min-width: 0; }
+  .log-filters label, .staff-add label:not(.chk) { flex: 1 1 100%; }
+  .log-filters label > input, .log-filters label > select, .staff-add label > input, .staff-add label > select { width: 100%; }
   h1 { font-size: 24px; }
   .chat-hero h1 { font-size: 26px; }
 }
@@ -540,3 +542,26 @@ table.sbs tr.diffcol td:first-child { font-weight: 650; }
 .written details summary { cursor: pointer; color: var(--brand-ink); font-weight: 600; }
 .written details ul { margin: 6px 0; padding-left: 20px; }
 .written .linkbtn { margin: 0; font-size: 13px; }
+
+/* ---------- Staff accounts: sign-in screens and the Admin page (app.js, accounts.js) ---------- */
+.signin-card .signin-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
+.signin-card .signin-links .linkbtn { min-height: 0; margin: 0; padding: 2px 0; font-weight: 600; text-decoration: none; }
+.signin-card .signin-links .linkbtn:hover { text-decoration: underline; }
+.signin-help { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+.signin-ok { padding: 10px 12px; border-radius: 10px; background: var(--brand-50); border: 1px solid var(--brand-100); color: var(--brand-ink); font-size: 13.5px; font-weight: 500; line-height: 1.5; }
+.saving-as { margin: 10px 0 4px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--border-2); font-size: 13.5px; }
+.staff-add { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; margin: 12px 0 8px; }
+.staff-add label:not(.chk) { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); flex: 1 1 170px; }
+.staff-add label.chk { margin: 0 4px 10px 0; }
+table.staff td.actions { white-space: nowrap; text-align: right; }
+table.staff td.actions .btn, table.staff td.actions button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+table.staff tr.removed td { color: var(--muted); }
+table.staff tr.editing td { background: var(--surface-2); }
+table.staff tr.editing input, table.staff tr.editing select { min-height: 34px; }
+.btn.danger { color: var(--c-inc-t); }
+.btn.danger:hover { background: var(--c-inc); border-color: transparent; color: var(--c-inc-t); }
+table.log td:first-child { white-space: nowrap; }
+@media (max-width: 760px) { .staff-add label:not(.chk) { flex-basis: 100%; } }
+
+/* Activity log: a case filter that isn't a full ID */
+.warn-text { color: var(--c-mis-t); font-weight: 500; }

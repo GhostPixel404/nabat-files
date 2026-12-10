@@ -16,6 +16,7 @@ import { findIds, esc } from "./util.js";
 import { ROLES } from "./rules.js";
 import { CONCEPTS } from "./fields.js";
 import { answerInfo, policyAnswer, companyAnswer, fieldsAnswer } from "./chat.js";
+import { logCaseOpened } from "./accounts.js";
 
 let STATUS = { on: false, model: "", via: "", write: false };
 const MEMORY = { last: null };          // the chat's last case, for follow-up questions ("and its regulator?")
@@ -305,6 +306,8 @@ const WAITING = `<p class="muted">Nabat didn't recognise the wording; checking i
 // in html at once, except while wording help reads an unrecognised question.
 export function reply(q, opts = {}) {
   const info = answerInfo(q, { memory: opts.memory || MEMORY });
+  // With staff accounts, an answer about a case is recorded as "Case opened" (chat). Tests pass quiet: true.
+  if (info.cases?.length && !opts.quiet) logCaseOpened(info.cases, "chat");
   if (info.sure || !STATUS.on) {
     if (STATUS.on && STATUS.write && info.facts?.length) return { html: info.html, later: writtenAnswer(q, info), help: "write" };
     return { html: info.html, later: null, help: null };

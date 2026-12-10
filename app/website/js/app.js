@@ -1,6 +1,8 @@
 // Page routing and interaction.
 import { DB, FILES, DOCS, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, pdfUrl, fileUrl } from "./data.js";
-import { checkInBrowser, browserSession, clearBrowserSession } from "./auth.js";
+import { checkInBrowser, browserSession, clearBrowserSession, accountsSettings, account, checkAccount, signIn, signUp, sendPasswordReset,
+  takeLinkFromAddress, setNewPassword, accessToken, signOutAccount, MIN_PASSWORD } from "./auth.js";
+import { renderAdmin, logCaseOpened } from "./accounts.js";
 import { esc, pct, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
 import { statsAnswer } from "./chat.js";
@@ -13,6 +15,7 @@ import { initAppearance } from "./theme.js";
 const $ = s => document.querySelector(s);
 const main = () => $("#main");
 let SERVER = { ok: false };
+let ACCOUNTS = false;   // staff accounts in Lovable Cloud (website/shared_reviews.json "accounts": true)
 // Without the local server (the GitHub site), wording help uses the route in the published Lovable app, which holds
 // the Gemini key on its server (LOVABLE_GUIDE_HOSTED.md, Step 10). Change this line if the app's address changes.
 const LOVABLE_APP = "https://nabat-operations-compliance.hult-edu.lovable.app";
@@ -125,9 +128,11 @@ function casePage(id, focusReview) {
     const apps = DB.appsByApplicant.get(id);
     if (apps?.length) { location.hash = `#/case/${apps[0].application_id}`; return; }
     main().innerHTML = only || `<p>I couldn't find <b>${esc(id)}</b> in ${R.fileLink("H02")} or ${R.fileLink("P01")}.</p>`;
+    if (only && ACCOUNTS) logCaseOpened(id, "case page");
     return;
   }
   main().innerHTML = R.fullCase(app, { withForm: true, canWrite: REVIEWS.canWrite, openGroups: ["business", "licence", "accounts", "countries", "sectors", "in", "out"] });
+  if (ACCOUNTS) logCaseOpened(id, "case page");
   if (focusReview) document.getElementById("reviews")?.scrollIntoView({ block: "start" });
 }
 
@@ -136,7 +141,9 @@ async function onReviewSubmit(form) {
   const fd = new FormData(form);
   const review = {
     application_id: form.dataset.app, applicant_id: form.dataset.applicant,
-    reviewer_name: (fd.get("reviewer_name") || "").trim(), reviewer_role: fd.get("reviewer_role"),
+    ...(ACCOUNTS && account()
+      ? { reviewer_name: account().full_name, reviewer_role: account().job_role }       // Lovable Cloud records these from the staff list
+      : { reviewer_name: (fd.get("reviewer_name") || "").trim(), reviewer_role: fd.get("reviewer_role") }),
     review_status: fd.get("review_status"), next_owner: fd.get("next_owner") || "",
     related_checks: fd.getAll("related_checks").join("; "), note: (fd.get("note") || "").trim(), next_action: (fd.get("next_action") || "").trim(),
   };
@@ -188,11 +195,11 @@ function reviewsPage(params) {
     <form class="filters" id="rf"><label>My role <select name="role"><option value="">All roles</option>${ROLES.map(r => `<option ${r === role ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label></form>
     <h2>Waiting${role ? ` for ${esc(role)}` : ""} (${mine.length})</h2>
     ${mine.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Application</th><th>Next owner</th><th>Status</th><th>Next action</th><th>Latest note</th><th>From</th><th>Recorded</th></tr></thead><tbody>
-      ${mine.map(r => `<tr><td>${R.caseLink(r.application_id)}</td><td><b>${esc(r.next_owner || "—")}</b></td><td>${esc(r.review_status)}</td><td>${esc(r.next_action)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.reviewer_name)}<div class="small muted">${esc(r.reviewer_role)}</div></td><td>${esc(r.recorded_at)}</td></tr>`).join("")}</tbody></table></div>`
+      ${mine.map(r => `<tr><td>${R.caseLink(r.application_id)}</td><td><b>${esc(r.next_owner || "—")}</b></td><td>${esc(r.review_status)}</td><td>${esc(r.next_action)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.reviewer_name)}<div class="small muted">${esc(r.reviewer_role)}${r.reviewer_email ? ` · ${esc(r.reviewer_email)}` : ""}</div></td><td>${esc(r.recorded_at)}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="card muted">Nothing waiting.</div>`}
     <h2>All reviews (${DB.reviews.length})</h2>
     ${DB.reviews.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Review</th><th>Application</th><th>Reviewer</th><th>Status</th><th>Note</th><th>Next owner</th><th>Recorded</th></tr></thead><tbody>
-      ${[...DB.reviews].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at)).map(r => `<tr><td>${esc(r.review_id)}</td><td>${R.caseLink(r.application_id)}</td><td>${esc(r.reviewer_name)}<div class="small muted">${esc(r.reviewer_role)}</div></td><td>${esc(r.review_status)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.next_owner || "—")}</td><td>${esc(r.recorded_at)}</td></tr>`).join("")}</tbody></table></div>`
+      ${[...DB.reviews].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at)).map(r => `<tr><td>${esc(r.review_id)}</td><td>${R.caseLink(r.application_id)}</td><td>${esc(r.reviewer_name)}<div class="small muted">${esc(r.reviewer_role)}${r.reviewer_email ? ` · ${esc(r.reviewer_email)}` : ""}</div></td><td>${esc(r.review_status)}</td><td class="pre">${esc(r.note)}</td><td>${esc(r.next_owner || "—")}</td><td>${esc(r.recorded_at)}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="card muted">No reviews recorded yet. Open a case and use “Record a review”.</div>`}`;
   $("#rf").addEventListener("change", e => { const v = new FormData(e.currentTarget).get("role"); location.hash = "#/reviews" + (v ? "?role=" + encodeURIComponent(v) : ""); });
 }
@@ -285,7 +292,9 @@ function aboutPage() {
       <li>The exports are static: status is “as exported”, not live.</li>
       <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "the Lovable app's server (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files.${wordingHelp().write ? ` When the rules have answered, Gemini may also put the answer's facts into a sentence (shown as “Written by Gemini from the facts below”). It is sent the question and those facts only: IDs, categories, numbers and dates, never a name, a contact detail, a licence number or free text. Nabat checks every ID, number, date, country and listed value in the sentence against the facts and blocks decision words; if anything doesn't match, the sentence isn't shown.` : ""} On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, the wording-help route in the published Lovable app."}</li>
       ${REVIEWS.store === "shared"
-        ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`
+        ? (ACCOUNTS
+          ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Only signed-in staff on the admin's staff list can read or add them: the table's own rules check every request, whichever app sends it. Each review records the person's name, role and email from the staff list. The data files themselves (CSV and PDF) stay public at their direct addresses on the GitHub site.</li>`
+          : `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`)
         : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
     <p>Reviews: <b>${esc(reviewState().long)}</b></p></div>`;
 }
@@ -311,6 +320,7 @@ function route() {
   if (seg[0] === "metrics") return metricsPage();
   if (seg[0] === "evidence") return evidencePage();
   if (seg[0] === "about") return aboutPage();
+  if (seg[0] === "admin") return renderAdmin(main());
   main().innerHTML = `<p>Page not found. <a href="#/">Back to chat</a></p>`;
 }
 
@@ -339,7 +349,8 @@ $(".skip").addEventListener("click", e => { e.preventDefault(); main().focus(); 
 // ---------- Sign-in ----------
 // With the local server, the server checks the password and refuses every data file until sign-in.
 // Without a server (GitHub Pages), the browser checks it against auth.json (a front door only).
-function showSignIn() {
+function showSignIn(opts = {}) {
+  if (ACCOUNTS) return showAccountSignIn(opts);
   document.body.classList.add("signed-out");
   const wrap = document.createElement("div");
   wrap.className = "signin";
@@ -373,9 +384,101 @@ function showSignIn() {
   });
 }
 
+// ---------- Sign-in with staff accounts (Lovable Cloud) ----------
+// Everyone signs in with their own work email. Only emails the admin has put on the staff list can create an account.
+const SIGNIN_TOP = `<img src="img/logo.svg" width="56" height="56" alt="">
+  <div><h1>Sign in to Nabat</h1><p class="muted">Ghaf Bank's precheck assistant for the onboarding team.</p></div>`;
+const SIGNIN_NOTE = `<p class="signin-note">Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</p>`;
+const SCREENS = {
+  signin: () => `<label>Work email<input name="email" type="email" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="signin-err" role="alert" hidden></div>
+    <button type="submit" class="primary">Sign in</button>
+    <p class="signin-links"><button type="button" class="linkbtn" data-go="signup">Create your account</button><button type="button" class="linkbtn" data-go="reset">Forgot your password?</button></p>`,
+  signup: () => `<p class="signin-help">Use the work email the admin added to Nabat's staff list. Lovable Cloud will email you a link to confirm it.</p>
+    <label>Work email<input name="email" type="email" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+    <label>Choose a password<input name="password" type="password" autocomplete="new-password" required minlength="${MIN_PASSWORD}"></label>
+    <label>Type it again<input name="password2" type="password" autocomplete="new-password" required></label>
+    <div class="signin-err" role="alert" hidden></div>
+    <button type="submit" class="primary">Create account</button>
+    <p class="signin-links"><button type="button" class="linkbtn" data-go="signin">Back to sign in</button></p>`,
+  reset: () => `<p class="signin-help">Enter your work email. If it has an account, Lovable Cloud emails you a link to choose a new password.</p>
+    <label>Work email<input name="email" type="email" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+    <div class="signin-err" role="alert" hidden></div>
+    <button type="submit" class="primary">Send the link</button>
+    <p class="signin-links"><button type="button" class="linkbtn" data-go="signin">Back to sign in</button></p>`,
+  newpw: () => `<p class="signin-help">Choose a new password for your Nabat account.</p>
+    <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="${MIN_PASSWORD}"></label>
+    <label>Type it again<input name="password2" type="password" autocomplete="new-password" required></label>
+    <div class="signin-err" role="alert" hidden></div>
+    <button type="submit" class="primary">Save the new password</button>`,
+};
+const BUSY = { signin: "Signing in…", signup: "Creating…", reset: "Sending…", newpw: "Saving…" };
+
+function showAccountSignIn({ mode = "signin", notice = "", ok = "" } = {}) {
+  document.body.classList.add("signed-out");
+  document.querySelector(".signin")?.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "signin";
+  wrap.innerHTML = `<form class="signin-card" novalidate data-mode="${mode}">${SIGNIN_TOP}
+    ${ok ? `<div class="signin-ok" role="status">${esc(ok)}</div>` : ""}${notice ? `<div class="signin-err" role="alert">${esc(notice)}</div>` : ""}
+    ${SCREENS[mode]()}${SIGNIN_NOTE}</form>`;
+  document.body.appendChild(wrap);
+  const form = wrap.querySelector("form"), err = form.querySelector(".signin-err[hidden]"), btn = form.querySelector("button[type=submit]");
+  (form.email || form.password).focus();
+  form.addEventListener("click", e => {
+    const go = e.target.closest("[data-go]")?.dataset.go;
+    if (go) showAccountSignIn({ mode: go });
+  });
+  const fail = m => { err.hidden = false; err.textContent = m; btn.disabled = false; btn.textContent = btn.dataset.label; };
+  btn.dataset.label = btn.textContent;
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    form.querySelectorAll(".signin-ok, .signin-err").forEach(x => { if (x !== err) x.remove(); });   // earlier messages
+    const email = form.email?.value.trim() || "", password = form.password?.value || "", password2 = form.password2?.value;
+    if (form.email && !email) return fail("Enter your work email.");
+    if (form.password && !password) return fail("Enter a password.");
+    if (password2 !== undefined && password !== password2) return fail("The two passwords don't match.");
+    err.hidden = true; btn.disabled = true; btn.textContent = BUSY[mode];
+    try {
+      if (mode === "signin") return await enterApp(await signIn(email, password));
+      if (mode === "signup") {
+        const r = await signUp(email, password);
+        if (r.signedIn) return await enterApp(r.signedIn);
+        return showAccountSignIn({ ok: `Almost done: open the link Lovable Cloud sent to ${email} to confirm your email, then sign in here. If it isn't in your inbox, look in spam.` });
+      }
+      if (mode === "reset") {
+        await sendPasswordReset(email);
+        return showAccountSignIn({ ok: `If ${email} has a Nabat account, a link to choose a new password is on its way. It works once and expires after a while.` });
+      }
+      if (mode === "newpw") {
+        await setNewPassword(password);
+        return await enterApp(account(), "Your new password is saved.");
+      }
+    } catch (ex) {
+      fail(ex.message);
+      if (form.password) form.password.select();
+    }
+  });
+}
+
+// Signed in to Lovable Cloud: with the local server, the server checks the same session before it serves any data.
+async function enterApp(me, message = "") {
+  if (SERVER.ok) {
+    try { await serverLogin(null, null, await accessToken()); }
+    catch (e) { await signOutAccount(); return showAccountSignIn({ notice: e.message }); }
+  }
+  document.querySelector(".signin")?.remove();
+  document.body.classList.remove("signed-out");
+  await openApp(me);
+  if (message) toast(message);
+}
+
 $("#signout").addEventListener("click", async () => {
   if (SERVER.ok) await serverLogout();
+  if (ACCOUNTS) await signOutAccount();
   clearBrowserSession();
+  location.hash = "";
   location.reload();
 });
 
@@ -384,6 +487,8 @@ $("#signout").addEventListener("click", async () => {
   initAppearance();
   try {
     SERVER = await serverStatus();
+    ACCOUNTS = !!(await accountsSettings());
+    if (ACCOUNTS) return await startWithAccounts();
     const user = SERVER.ok ? (SERVER.signedIn ? SERVER.user : null) : browserSession();
     if (!user) return showSignIn();
     await openApp(user);
@@ -391,6 +496,21 @@ $("#signout").addEventListener("click", async () => {
     $("#loading").innerHTML = `<b>Couldn't start Nabat.</b> ${esc(e.message)}`;
   }
 })();
+
+async function startWithAccounts() {
+  const link = await takeLinkFromAddress();                // back from an emailed link (confirm email, new password)
+  if (link?.error) return showAccountSignIn({ notice: link.error });
+  if (link?.type === "recovery") return showAccountSignIn({ mode: "newpw" });
+  if (!account()) return showAccountSignIn();
+  let me;
+  try { me = await checkAccount(); }                      // still on the staff list? (name, role or admin may have changed)
+  catch (e) { return showAccountSignIn({ notice: e.message }); }
+  if (SERVER.ok && SERVER.user !== me.email) {
+    try { await serverLogin(null, null, await accessToken()); }
+    catch (e) { await signOutAccount(); return showAccountSignIn({ notice: e.message }); }
+  }
+  await openApp(me, link ? "Your email is confirmed. Welcome to Nabat." : "");
+}
 
 // What the sidebar and About page say about saving reviews.
 function reviewState() {
@@ -404,10 +524,14 @@ function reviewState() {
   return { short: "Reviews: read-only", long: "no review server and no shared table — reviews can be read but not saved" };
 }
 
-async function openApp(user) {
+async function openApp(user, message = "") {
   const status = $("#loading");
-  $("#who-name").textContent = user;
+  const me = typeof user === "object" && user ? user : null;      // staff account, or the old shared username
+  $("#who-name").textContent = me ? me.full_name : user;
+  $("#who-name").title = me ? `${me.email} · ${me.job_role}${me.is_admin ? " · admin" : ""}` : "";
   $("#who").hidden = false;
+  $("#nav-admin").hidden = !me?.is_admin;
+  R.setReviewer(me);
   try {
     setReviewServer(SERVER);
     setWordingHelp(SERVER.ok ? SERVER.wordingHelp : null);
@@ -421,6 +545,7 @@ async function openApp(user) {
     status.remove();
     window.addEventListener("hashchange", route);
     route();
+    if (message) toast(message);
   } catch (e) {
     status.innerHTML = `<b>Couldn't load the data.</b> ${esc(e.message)}<br>Open the site through the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows), not by double-clicking index.html.`;
   }
