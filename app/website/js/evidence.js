@@ -5,9 +5,11 @@
 import { DB } from "./data.js";
 import { splitList, esc, pct } from "./util.js";
 import { precheck, allPrechecks, REF, ROLES } from "./rules.js";
-import { answer } from "./chat.js";
+import { answer, answerInfo } from "./chat.js";
+import { PRICES, tierFor, feeAnswer, treasuryAnswer, mathAnswer, slaAnswer, safeForWriter } from "./facts.js";
+import { CONCEPTS } from "./fields.js";
 import * as R from "./render.js";
-import { fromIntent, reply, wordingHelp, setWordingHelp } from "./ai.js";
+import { fromIntent, reply, wordingHelp, setWordingHelp, checkWriting } from "./ai.js";
 
 const D07_4 = { doc: "D07", label: "Eligibility policy §4 (72-hour standard)", page: 3 };
 const text = html => String(html).replace(/<[^>]+>/g, " ")
@@ -41,6 +43,19 @@ function baseApp() {
   return DB.applications.find(a => isSent(a) && a.holds_financial_license !== "Yes" && a.business_type !== "Investment fund or asset manager" && a.business_type !== "Licensed payment or financial firm");
 }
 const copyOf = (app, changes) => ({ ...app, ...changes });
+
+// The first detail in the chat's one-line answer: { label, value }.
+function firstDetail(html) {
+  const m = String(html).match(/<span class="dl">([^<]*)<\/span>\s*<b>(.*?)<\/b>/s);
+  return m ? { label: text(m[1]), value: text(m[2]) } : { label: "(none)", value: "" };
+}
+// Runs fn on a test copy of a pre-form (an applicant with no application), kept in memory and removed afterwards.
+function withTestForm(form, fn) {
+  const id = "AP-TEST";
+  DB.preforms.set(id, { ...form, applicant_id: id });
+  try { return fn({ application_id: "(none)", applicant_id: id, application_status: "No application", accounts_applied_for: "" }); }
+  finally { DB.preforms.delete(id); }
+}
 
 // Fetches one of Nabat's own code files, to show which columns the rules can read.
 async function source(name) {
@@ -352,6 +367,194 @@ export const TESTS = [
     },
   },
 
+  // ---------------- Detail answers ----------------
+  {
+    group: "Detail answers", title: "“Who regulates…” answers with the regulator, not the contact person",
+    input: "Chat: “who is the regulator for APN-0024”, “who regulates APN-0024”",
+    expect: "The one-line answer names the regulator, read from the files; no contact detail comes first.", refs: [], source: "js/fields.js (phrasings)",
+    run() {
+      const pre = DB.preforms.get(DB.appsById.get("APN-0024").applicant_id);
+      const firsts = ["who is the regulator for APN-0024", "who regulates APN-0024"].map(q => firstDetail(answerInfo(q).html));
+      const ok = firsts.every(f => f.label === "Regulator" && f.value === pre.q3_2_regulator);
+      return { pass: ok, result: firsts.map(f => `${f.label} = ${f.value}`).join("; ") };
+    },
+  },
+  {
+    group: "Detail answers", title: "Typos, plurals and everyday phrasing find the right detail",
+    input: "Chat: “regulater of APN-0024”, “owner countrys for APN-0018”, “when was APN-0018's account opened”, “how much does APN-0018 receive a month”, “what accounts did APN-0018 apply for”",
+    expect: "Regulator; Owner countries; Account opened; Value received per month; Accounts requested.", refs: [], source: "js/fields.js",
+    run() {
+      const want = [["regulater of APN-0024", "Regulator"], ["owner countrys for APN-0018", "Owner countries"], ["when was APN-0018's account opened", "Account opened"],
+        ["how much does APN-0018 receive a month", "Value received per month (AED)"], ["what accounts did APN-0018 apply for", "Accounts requested"]];
+      const got = want.map(([q, l]) => [firstDetail(answerInfo(q).html).label, l]);
+      const ok = got.filter(([a, b]) => a === b).length;
+      return { pass: ok === want.length, result: `${ok} of ${want.length} right${ok < want.length ? `: ${got.filter(([a, b]) => a !== b).map(([a, b]) => `got “${a}”, wanted “${b}”`).join("; ")}` : ""}.` };
+    },
+  },
+  {
+    group: "Detail answers", title: "A follow-up uses the last case named, and says so",
+    input: "Chat, in order: “APN-0018”, then “and its regulator?”; the same follow-up in a new chat",
+    expect: "The follow-up answers for APN-0018 and says “Using APN-0018 from your earlier question”; in a new chat it doesn't guess a case.", refs: [], source: "js/chat.js (memory)",
+    run() {
+      const memory = {};
+      answerInfo("APN-0018", { memory });
+      const r = answerInfo("and its regulator?", { memory }), fresh = answerInfo("and its regulator?", { memory: {} });
+      const ok = r.route === "case:fields" && /Using APN-0018 from your earlier question/.test(text(r.html)) && firstDetail(r.html).label === "Regulator" && !fresh.route.startsWith("case");
+      return { pass: ok, result: `Follow-up: ${r.route}, ${/Using APN-0018/.test(text(r.html)) ? "says which case" : "doesn't say which case"}. New chat: ${fresh.route}.` };
+    },
+  },
+  {
+    group: "Detail answers", title: "Several cases side by side, values straight from the files",
+    input: "Chat: “owner countries and regulator for APN-0018, APN-0020 and APN-0024”",
+    expect: "One table with a column per case; each value equals the CSV (application when sent, otherwise the pre-form).", refs: [], source: "applications.csv, preapplication_forms.csv",
+    run() {
+      const ids = ["APN-0018", "APN-0020", "APN-0024"], r = answerInfo(`owner countries and regulator for ${ids.join(", ")}`);
+      const cell = (a, appCol, preCol) => { const pre = DB.preforms.get(a.applicant_id); return (isSent(a) ? a[appCol] : pre?.[preCol]) || "blank"; };
+      const t = text(r.html);
+      const missing = ids.flatMap(id => { const a = DB.appsById.get(id); return [cell(a, "regulator", "q3_2_regulator"), cell(a, "owner_countries", "q2_10_owner_countries")]; }).filter(v => !t.includes(v));
+      return { pass: r.route === "case:multi" && !missing.length, result: `${r.route}; ${missing.length ? `values not shown: ${missing.join(", ")}` : "every value matches the CSV"}.` };
+    },
+  },
+  {
+    group: "Detail answers", title: "A case found by an exact trade licence number, never a near one",
+    input: "Chat: a real trade licence number from applications.csv, then the same number with its last digit changed",
+    expect: "The first finds that application and says how; the second finds nothing by value.", refs: [], source: "js/facts.js (findByValue)",
+    run() {
+      const counts = new Map(); DB.applications.forEach(a => a.trade_license_number && counts.set(a.trade_license_number, (counts.get(a.trade_license_number) || 0) + 1));
+      const a = DB.applications.find(x => /\d$/.test(x.trade_license_number) && counts.get(x.trade_license_number) === 1 && ![...DB.preforms.values()].some(p => p.q2_3_trade_license_number === x.trade_license_number && p.applicant_id !== x.applicant_id));
+      const n = a.trade_license_number, near = n.slice(0, -1) + ((Number(n.slice(-1)) + 1) % 10);
+      const hit = answerInfo(`trade licence ${n}`), miss = answerInfo(`trade licence ${near}`);
+      const ok = text(hit.html).includes(a.application_id) && /Found by value/.test(text(hit.html)) && !/Found by value/.test(text(miss.html));
+      return { pass: ok, result: `${n} → ${text(hit.html).includes(a.application_id) ? a.application_id : "not found"}; ${near} → ${/Found by value/.test(text(miss.html)) ? "matched (wrong)" : "no match"}.` };
+    },
+  },
+
+  // ---------------- Worked answers ----------------
+  {
+    group: "Worked answers", title: "Every list price matches the Price list 7 PDF",
+    input: "Each opening fee, monthly fee, minimum balance and below-minimum charge Nabat uses, looked up in the text of Price list 7 (D02) on its account's page",
+    expect: "Every amount appears on that account's page; Price list 6 (withdrawn) is never used.", refs: [{ doc: "D02", label: "Price list 7", page: 2 }], source: "data/policy_pages.json (D02)",
+    run() {
+      const missing = [];
+      let n = 0;
+      for (const pr of PRICES) {
+        const page = DB.policy.filter(c => c.doc === "D02" && c.page === pr.page).map(c => c.text).join("\n").replace(/\s+/g, " ");
+        const amounts = [pr.opening.uae, pr.opening.outside, pr.minimum, pr.below, ...pr.monthly.map(t => t.fee), ...(pr.extraClient ? [pr.extraClient] : [])];
+        for (const v of amounts) { n++; if (!page.includes(`AED ${fmt(v)}`)) missing.push(`${pr.account} AED ${fmt(v)}`); }
+        for (const t of pr.monthly.slice(0, -1)) { n++; if (!page.includes(`${t.upTo / 1e6} million`)) missing.push(`${pr.account} boundary ${t.upTo / 1e6} million`); }
+      }
+      return { pass: !missing.length, result: `${n - missing.length} of ${n} amounts and tier limits found on the right page${missing.length ? `; missing: ${missing.join(", ")}` : ""}.` };
+    },
+  },
+  {
+    group: "Worked answers", title: "The monthly fee uses the larger of receipts and payments, not their sum",
+    input: "Test copy of a pre-form: Business account, UAE, Q7.4 and Q8.4 both “500,001 to 2,000,000” (up to AED 4 million if wrongly added); then Q7.4 “2,000,001 to 10,000,000”; then incorporated in Oman. Also the tier limits: AED 2,000,000 and 2,000,001",
+    expect: "AED 750 a month (both up to AED 2 million); then AED 1,250; opening fee AED 2,500 in the UAE and AED 4,000 outside it; AED 2,000,000 is still the first tier.", refs: [{ doc: "D02", label: "Price list 7", page: 1 }], source: "D02 p. 1–2",
+    run() {
+      const base = DB.preforms.get(DB.applications.find(a => !isSent(a) && DB.preforms.get(a.applicant_id))?.applicant_id) || [...DB.preforms.values()][0];
+      const tryForm = changes => withTestForm({ ...base, q4_1_account_wanted: "Business account", q2_4_country_incorporated: "United Arab Emirates", ...changes }, app => feeAnswer(app).facts.join("\n"));
+      const a = tryForm({ q7_4_value_received_per_month_aed: "500,001 to 2,000,000", q8_4_value_sent_per_month_aed: "500,001 to 2,000,000" });
+      const b = tryForm({ q7_4_value_received_per_month_aed: "2,000,001 to 10,000,000", q8_4_value_sent_per_month_aed: "500,001 to 2,000,000" });
+      const c = tryForm({ q2_4_country_incorporated: "Oman", q7_4_value_received_per_month_aed: "500,001 to 2,000,000", q8_4_value_sent_per_month_aed: "" });
+      const biz = PRICES[0], t1 = tierFor(biz, 2000000), t2 = tierFor(biz, 2000001);
+      const ok = /monthly fee AED 750\b/.test(a) && /opening fee AED 2,500/.test(a) && /monthly fee AED 1,250/.test(b) && /opening fee AED 4,000/.test(c) && t1 === 0 && t2 === 1;
+      const pickFee = f => (f.match(/monthly fee (AED [\d,]+)/) || [])[1] || "none";
+      return { pass: ok, result: `Both ≤ 2 million → ${pickFee(a)}; one over → ${pickFee(b)}; Oman → opening ${(c.match(/opening fee (AED [\d,]+)/) || [])[1]}; AED 2,000,000 → tier ${t1 + 1}, AED 2,000,001 → tier ${t2 + 1}.` };
+    },
+  },
+  {
+    group: "Worked answers", title: "Treasury yes or no follows D07 §2.4",
+    input: "Test copies of a real application with no licence: receipts and payments AED 2,000,000 each; AED 1,500,000 each; receipts AED 2,000,001; then a licence and small values",
+    expect: "No; No (not added together); Yes; Yes (licensed).", refs: [REF.d07_2_4], source: "js/facts.js (treasuryAnswer)",
+    run() {
+      const b = baseApp();
+      const v = (recv, sent, lic = "No") => (treasuryAnswer(copyOf(b, { accounts_applied_for: "Business account; Treasury account", holds_financial_license: lic, value_received_per_month_aed: String(recv), value_sent_per_month_aed: String(sent) })).facts.find(f => f.startsWith("Meets the Treasury condition")) || "").split(": ").pop();
+      const got = [v(2000000, 2000000), v(1500000, 1500000), v(2000001, 0), v(1000, 1000, "Yes")];
+      return { pass: got.join(",") === "No,No,Yes,Yes", result: `Copy of ${b.application_id}: ${got.join("; ")}.` };
+    },
+  },
+  {
+    group: "Worked answers", title: "“Does the payment math add up?” agrees with the precheck on every application",
+    input: "Every sent application: the chat's payment-arithmetic answer and the precheck's ARITHMETIC flag",
+    expect: "They agree on every application.", refs: [], source: "CLAUDE.md §9",
+    run() {
+      const sent = allPrechecks().filter(r => isSent(r.app));
+      const differ = sent.filter(r => /application\): .*does not add up/.test(mathAnswer(r.app).facts.join("\n")) !== r.items.some(i => i.code === "ARITHMETIC"));
+      return { pass: !differ.length, result: `${sent.length - differ.length} of ${sent.length} agree${differ.length ? `; differ: ${differ.slice(0, 5).map(r => r.app.application_id).join(", ")}` : ""}.` };
+    },
+  },
+  {
+    group: "Worked answers", title: "“Did it meet 72 hours?” repeats the recorded value",
+    input: "Every application: the chat's 72-hour answer and the column met_72h_from_complete_file",
+    expect: "The answer gives exactly the recorded value (or says it is blank), labelled historical.", refs: [D07_4], source: "applications.csv",
+    run() {
+      const bad = DB.applications.filter(a => { const f = slaAnswer(a).facts; return !f.includes(`Met 72 hours from a complete file: ${a.met_72h_from_complete_file || "blank"}`) || !f.some(x => /historical/.test(x)); });
+      return { pass: !bad.length, result: `${DB.applications.length - bad.length} of ${DB.applications.length} answers match the CSV.` };
+    },
+  },
+
+  // ---------------- Questions across applications ----------------
+  {
+    group: "Across applications", title: "Filter counts and averages match a direct count of the CSV",
+    input: "Chat: “applications incorporated in Saudi Arabia”, “applications with receipts over AED 5 million”, “average value sent for investment funds”",
+    expect: "Each number equals the same count or average worked out here straight from the CSV columns.", refs: [], source: "applications.csv, preapplication_forms.csv",
+    run() {
+      const declaredCountry = a => isSent(a) ? a.country_incorporated : preOf(a)?.q2_4_country_incorporated;
+      const declaredType = a => isSent(a) ? a.business_type : preOf(a)?.q2_5_business_type;
+      const n1 = DB.applications.filter(a => declaredCountry(a) === "Saudi Arabia").length;
+      const n2 = DB.applications.filter(a => Number(a.value_received_per_month_aed) > 5e6 && a.value_received_per_month_aed !== "").length;
+      const funds = DB.applications.filter(a => declaredType(a) === "Investment fund or asset manager").map(a => a.value_sent_per_month_aed).filter(v => v !== "").map(Number);
+      const avg = Math.round(funds.reduce((s, v) => s + v, 0) / funds.length);
+      const t1 = text(answer("applications incorporated in Saudi Arabia")), t2 = text(answer("applications with receipts over AED 5 million")), t3 = text(answer("average value sent for investment funds"));
+      const ok = t1.startsWith(`${n1} of`) && t2.startsWith(`${n2} of`) && t3.includes(`Average: AED ${fmt(avg)}`);
+      return { pass: ok, result: `Saudi Arabia ${n1} (chat: ${t1.split(" of")[0]}); receipts over 5 million ${n2} (chat: ${t2.split(" of")[0]}); fund average AED ${fmt(avg)} (chat: ${(t3.match(/Average: (AED [\d,]+)/) || [])[1] || "none"}).` };
+    },
+  },
+  {
+    group: "Across applications", title: "Words it can't use are named, never quietly dropped",
+    input: "Chat: “show applications with purple logos”, then “applications incorporated in Kuwait with purple logos”",
+    expect: "The first lists nothing and says it couldn't turn “purple logos” into a filter; the second filters on Kuwait and names the words it didn't use.", refs: [], source: "js/query.js",
+    run() {
+      const a = text(answer("show applications with purple logos")), b = text(answer("applications incorporated in Kuwait with purple logos"));
+      const ok = /couldn't turn “purple logos” into a filter/.test(a) && !/ of [\d,]+ applications/.test(a) && /incorporated in Kuwait/.test(b) && /didn't use these words: purple, logos/.test(b);
+      return { pass: ok, result: `${a.slice(0, 80)}… / ${b.slice(0, 90)}…` };
+    },
+  },
+
+  // ---------------- Gemini writes, Nabat checks ----------------
+  {
+    group: "Gemini writes, Nabat checks", title: "Gemini's sentence is checked against the facts",
+    input: "Made-up Gemini sentences for “fees for APN-0018”: one faithful; one with AED 1,300; one naming APN-0019; one saying “approved”; one naming Kuwait; one saying “eligible”; one with an email",
+    expect: "The faithful one passes; the other six are stopped, so the rule-based answer is shown alone.", refs: [], source: "js/ai.js (checkWriting)",
+    run() {
+      const f = answerInfo("fees for APN-0018").facts, fee = (f.find(x => x.startsWith("Total monthly fees")) || "").match(/AED [\d,]+/)?.[0];
+      const good = `The record shows a list monthly fee of ${fee} for APN-0018 under Price list 7, excluding VAT.`;
+      const bad = ["APN-0018 would pay AED 1,300 a month.", "APN-0019 pays the same.", "APN-0018 is approved for a Business account.", "APN-0018 is incorporated in Kuwait.", "APN-0018 is eligible for these prices.", "Write to ops@ghaf.example for the offer."];
+      const passGood = !!checkWriting(good, f).ok, stopped = bad.filter(t => checkWriting(t, f).problem).length;
+      return { pass: passGood && stopped === bad.length, result: `Faithful sentence ${passGood ? "passes" : "is stopped"}; ${stopped} of ${bad.length} made-up sentences stopped.` };
+    },
+  },
+  {
+    group: "Gemini writes, Nabat checks", title: "Gemini is never given names, contact details, licence numbers or free text",
+    input: "100 applications: questions for fees, Treasury, payment math, 72 hours, regulator and accounts, and one asking for the legal name, email and description",
+    expect: "No fact sent to Gemini contains the case's legal name, trading name, contact name, email, licence numbers or description; a question that needs them gets no Gemini wording at all.", refs: [], source: "js/facts.js (safeForWriter)",
+    run() {
+      const apps = DB.applications.filter((_, i) => i % 10 === 0).slice(0, 100);
+      let leaks = [], privateAsked = 0;
+      for (const a of apps) {
+        const pre = preOf(a) || {};
+        const secret = [a.legal_name, pre.q2_1_legal_name, pre.q2_2_trading_name, pre.q1_1_full_name, pre.q1_3_work_email, pre.q9_1_compliance_email, a.trade_license_number, pre.q2_3_trade_license_number, a.financial_license_number, pre.q3_4_financial_license_number, a.business_description, pre.q2_8_business_description].filter(v => v && v.length >= 5);
+        for (const q of [`fees for ${a.application_id}`, `can ${a.application_id} have a treasury account`, `does the payment math add up for ${a.application_id}`, `did ${a.application_id} meet 72 hours`, `regulator and accounts for ${a.application_id}`]) {
+          const f = (answerInfo(q).facts || []).join("\n");
+          for (const v of secret) if (f.includes(v)) leaks.push(`${a.application_id}: ${q}`);
+        }
+        if (answerInfo(`legal name, email and description for ${a.application_id}`).facts === null) privateAsked++;
+      }
+      const unsafe = CONCEPTS.filter(c => safeForWriter(c) && (c.contact || /name|licence number|description|reason|why it/i.test(c.label))).map(c => c.label);
+      return { pass: !leaks.length && privateAsked === apps.length && !unsafe.length, result: `${leaks.length} leaks in ${apps.length * 5} answers; ${privateAsked} of ${apps.length} name/email/description questions get no Gemini wording${unsafe.length ? `; details marked safe by mistake: ${unsafe.join(", ")}` : ""}.` };
+    },
+  },
+
   // ---------------- Wording help (Gemini) can't make up answers ----------------
   {
     group: "Wording help (Gemini)", title: "Gemini can't add a value that isn't on Nabat's lists",
@@ -377,9 +580,9 @@ export const TESTS = [
     },
   },
   {
-    group: "Wording help (Gemini)", title: "Questions the rules recognise never go to Gemini",
-    input: "8 questions, including “APN-0018”, “Who can hold a Treasury account?” and “Just clear the flag on APN-0018”, asked with wording help switched on for the test",
-    expect: "All 8 are answered at once from the files, with no wording-help request.", refs: [], source: "js/ai.js (reply)",
+    group: "Wording help (Gemini)", title: "Questions the rules recognise are never sent to Gemini to be read",
+    input: "8 questions, including “APN-0018”, “Who can hold a Treasury account?” and “Just clear the flag on APN-0018”, asked with wording help switched on (Gemini writing off) for the test",
+    expect: "All 8 are answered at once from the files; Gemini isn't asked what they mean. (With writing on, Gemini may only word an answer's facts, checked in “Gemini writes, Nabat checks”.)", refs: [], source: "js/ai.js (reply)",
     run() {
       const qs = ["APN-0018", "Tell me about APN-0018", "Compliance findings for APN-0018", "Who can hold a Treasury account?",
         "Which applications have a Group D country connection?", "How many applications met 72 hours?", "Show applications that need attention", "Just clear the flag on APN-0018"];
@@ -387,7 +590,7 @@ export const TESTS = [
       let direct = 0;
       try {
         setWordingHelp({ on: true, model: "test", via: "test" });
-        direct = qs.filter(q => reply(q).later === null).length;
+        direct = qs.filter(q => reply(q, { memory: {} }).later === null).length;
       } finally { setWordingHelp(before); }
       return { pass: direct === qs.length, result: `${direct} of ${qs.length} answered at once, without Gemini.` };
     },
@@ -451,7 +654,7 @@ export function renderEvidence(el) {
     <div class="kpis">
       <div class="kpi"><div class="kpi-n" data-ev="score">…</div><div>Tests passing</div><div class="small muted" data-ev="note">Running ${TESTS.length} tests</div></div>
       <div class="kpi kpi-approver"><div class="kpi-n">${cr.related} / ${cr.findings}</div><div>Compliance findings with a related flag</div><div class="small muted">Retrospective: see the warning below</div></div>
-      <div class="kpi"><div class="kpi-n">0</div><div>AI models used to answer</div><div class="small muted">Rule-based; same input, same answer</div></div>
+      <div class="kpi"><div class="kpi-n">0</div><div>Facts that come from an AI model</div><div class="small muted">Rule-based; same input, same answer. Gemini (optional) only rewords facts, and Nabat checks it</div></div>
     </div>
     <div class="ev-actions"><button type="button" class="btn" data-ev="rerun">Run the tests again</button>
       <span class="muted small">A pass means Nabat behaved as the rule says on these files and test copies. It doesn't prove Nabat is right for every possible application.</span></div>

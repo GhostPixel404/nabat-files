@@ -99,7 +99,7 @@ export const CONCEPTS = [
   { g: "labels", label: "Eligibility under policy (recorded)", h01: "eligibility_under_policy", hist: true, syn: ["eligib*", "eligible"] },
   { g: "labels", label: "Eligibility reason (recorded)", h01: "eligibility_reason", hist: true, syn: ["eligib*", "eligible", "reason"] },
   // Contact (shown collapsed; for drafting messages only)
-  { g: "contact", label: "Contact name", pre: "q1_1_full_name", contact: true, syn: ["contact*", "full name", "who filled", "applicant name", "person", "who is the", "ceo", "director name"] },
+  { g: "contact", label: "Contact name", pre: "q1_1_full_name", contact: true, syn: ["contact*", "full name", "who filled", "applicant name", "contact person", "who is the contact", "ceo", "director name"] },
   { g: "contact", label: "Contact position", pre: "q1_2_position", contact: true, syn: ["position", "job title", "contact*"] },
   { g: "contact", label: "Work email", pre: "q1_3_work_email", contact: true, syn: ["email*", "e-mail", "contact*"] },
   { g: "contact", label: "Preferred language", pre: "q1_4_preferred_language", contact: true, syn: ["language", "arabic", "english", "contact*"] },
@@ -109,16 +109,120 @@ export const CONCEPTS = [
   { g: "contact", label: "Marketing contact allowed (optional)", pre: "q9_4_marketing_contact_allowed", contact: true, syn: ["marketing", "consent", "promotion*"] },
 ];
 
+// A whole-word synonym also matches its plural ("regulators", "businesses"); one ending in * matches any ending.
 function synRegex(s) {
   const prefix = s.endsWith("*");
   const body = (prefix ? s.slice(0, -1) : s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
-  return new RegExp(`(^|[^a-z0-9])${body}${prefix ? "" : "(?![a-z0-9])"}`, "i");
+  return new RegExp(`(^|[^a-z0-9])${body}${prefix ? "" : "(?:s|es)?(?![a-z0-9])"}`, "i");
+}
+
+// Everyday phrasings that name a detail without its usual words. Each points straight at the details it means
+// and beats any single-word synonym ("who regulates them" → Regulator, not the contact person).
+const PHRASES = [
+  [/\bwho\b.{0,25}\bregulat|\bregulated by\b|\bwhich regulator\b/, ["Regulator"]],
+  [/\bwhen\b.{0,40}\b(open|opened|opening)\b(?!\s+fee)|\b(account|accounts)\b.{0,15}\bopened\b|\bopen(ed)? (on|date)\b/, ["Account opened"]],
+  [/\bwhich accounts?\b(?!.{0,15}\bopened\b)|\baccounts? (did|do|does) (they|it)\b|\b(applied|applying|asked|asking) for\b|\bwhat (did|do|does) (they|it) (want|need|apply for)\b/, ["Accounts requested"]],
+  [/\bwhere\b.{0,25}\b(registered|incorporated|based|from|located)\b|\bhome country\b/, ["Country of incorporation"]],
+  [/\bwho (owns|controls|is behind)\b|\bwho are the owners\b/, ["Owner countries", "Owners with 25% or more (count)"]],
+  [/\bhow many (owners|shareholders|beneficial owners)\b/, ["Owners with 25% or more (count)"]],
+  [/\bhow much\b.{0,40}\b(receive|received|receiving|get|gets|come in|comes in|coming in|incoming|earn)\b/, ["Value received per month (AED)"]],
+  [/\bhow much\b.{0,40}\b(send|sends|sent|sending|pay out|pays out|outgoing|spend)\b/, ["Value sent per month (AED)"]],
+  [/\bwhat (do|does) (they|it|the company|the business)\b.{0,12}\b(do|sell|make|offer)\b|\bwhat is the business\b/, ["Business description"]],
+  [/\b(is|are) (it|they|the company|the business) (licensed|regulated)\b|\b(have|has|hold|holds) a (financial )?licen[cs]e\b/, ["Holds a financial licence", "Regulator"]],
+  [/\bhow (big|large)\b|\bhow many (staff|employees|people)\b/, ["Employees"]],
+  [/\bwhen\b.{0,30}\b(founded|established|set up|started the business)\b|\bhow old\b/, ["Year set up"]],
+  [/\bwhich (form|version)\b|\bform version\b/, ["Form version"]],
+];
+
+// Words the chat understands, for fixing typos ("regulater", "incorparated", "benificial"). A word is changed only
+// when it is unknown, at least 5 letters long and one edit (two for 9 letters or more) from exactly one known word.
+const KNOWN = new Set(("regulator regulators regulated licence license licensed licences licenses number numbers incorporated " +
+  "incorporation country countries owner owners ownership shareholders beneficial treasury business client clients payments " +
+  "payment account accounts received receipts receive sent send value values average monthly month description sector sectors " +
+  "industry industries currency currencies conversion convert employees established founded version precheck compliance " +
+  "findings finding reviews review handover differences different compare applications application applicant applicants " +
+  "status outcome opened agreement signed complete hours documents document trading legal registered registration " +
+  "eligible eligibility arithmetic regions operating outside suppliers customers largest biggest submitted started " +
+  "attention flagged problems issues missing approver relationship manager officer senior service operations leader " +
+  "minimum balance opening monthly price prices pricing charges charge exchange withdrawn refused stalled kuwait " +
+  "investment fund funds technology services trading company companies median total highest lowest smallest maximum " +
+  "minimum between greater above below under over million thousand percent percentage").split(" "));
+const COMMON = new Set(("about above after again against along also always another answer anything around asked asking " +
+  "because before being below better between bring could doing during every first going great their there these thing " +
+  "think those three through today under until using where which while would write wrong years yours whats theyre " +
+  "should little might since still other people please thanks thank right small large there's".split(" ")));
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i), prev2 = null;
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      let d = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
+      cur.push(d);
+      best = Math.min(best, d);
+    }
+    if (best > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+export function fixTypos(text) {
+  const fixed = [];
+  const out = String(text).replace(/[A-Za-z]{5,}/g, w => {
+    const l = w.toLowerCase();
+    if (KNOWN.has(l) || COMMON.has(l)) return w;
+    // An ending on a known word is not a typo ("regulates", "requesting", "countrys" already match).
+    const stem = l.replace(/(ing|es|ed|ly|s|d)$/, "");
+    if (stem.length >= 4 && [...KNOWN].some(k => k.startsWith(stem) || stem.startsWith(k))) return w;
+    const max = l.length >= 9 ? 2 : 1;
+    const dist = [...KNOWN].map(k => [k, editDistance(l, k, max)]).filter(([, d]) => d <= max);
+    if (!dist.length) return w;
+    const min = Math.min(...dist.map(([, d]) => d));
+    const near = dist.filter(([, d]) => d === min).map(([k]) => k);
+    // Several equally close words of one family ("regulator", "regulated"): the first listed is the noun.
+    if (near.length > 1 && !near.every(k => k.slice(0, 6) === near[0].slice(0, 6))) return w;
+    fixed.push([w, near[0]]);
+    return near[0];
+  });
+  return { text: out, fixed };
 }
 for (const c of CONCEPTS) c.re = c.syn.map(s => ({ s, re: synRegex(s), w: s.replace("*", "").length + (s.endsWith("*") ? 0 : 2) }));
 
 // Score concepts against a question. Specific phrases beat generic ones.
 export function matchConcepts(text) {
+  const whole = matchWhole(text);
+  // "owner countries and accounts": the weaker word would lose to the stronger one in a single match,
+  // so each part of a joined list adds its own details, unless the whole question already covered that part.
+  const parts = String(text).split(/,|;|&|\band\b|\bplus\b|\bas well as\b/i).map(x => x.trim()).filter(Boolean);
+  if (parts.length < 2) return whole;
+  const out = [...whole];
+  parts.forEach((part, i) => {
+    // "payments received and sent": a one-word part borrows the words before it ("payments sent").
+    const prev = parts[i - 1];
+    const borrowed = !/\s/.test(part) && prev && /\s/.test(prev) ? matchWhole(prev.replace(/\S+$/, part)) : [];
+    const got = borrowed.length ? borrowed : matchWhole(part);
+    if (got.length && !got.some(c => out.includes(c))) out.push(...got);
+  });
+  return out;
+}
+function matchWhole(text) {
   const t = " " + text.toLowerCase().replace(/licence/g, "license") + " ";
+  const scored = [];
+  const phrased = PHRASES.filter(([re]) => re.test(t)).flatMap(([, labels]) => labels);
+  if (phrased.length) {
+    // A phrasing names the detail outright; other details named by their own specific words still count.
+    const rest = matchConceptsByWords(t).filter(x => x.score >= 12 && !phrased.includes(x.c.label));
+    return [...new Set([...phrased.map(l => CONCEPTS.find(c => c.label === l)), ...rest.map(x => x.c)])];
+  }
+  const words = matchConceptsByWords(t);
+  if (!words.length) return [];
+  const top = Math.max(...words.map(x => x.score));
+  // keep concepts close to the best match; a generic word alone (e.g. "payments") returns its whole group
+  return words.filter(x => x.score >= top * 0.75).sort((a, b) => b.score - a.score).map(x => x.c);
+}
+function matchConceptsByWords(t) {
   const scored = [];
   for (const c of CONCEPTS) {
     let best = 0;
@@ -128,8 +232,5 @@ export function matchConcepts(text) {
     }
     if (best) scored.push({ c, score: best });
   }
-  if (!scored.length) return [];
-  const top = Math.max(...scored.map(x => x.score));
-  // keep concepts close to the best match; a generic word alone (e.g. "payments") returns its whole group
-  return scored.filter(x => x.score >= top * 0.75).sort((a, b) => b.score - a.score).map(x => x.c);
+  return scored;
 }

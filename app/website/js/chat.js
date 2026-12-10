@@ -3,7 +3,9 @@
 import { DB, FILES } from "./data.js";
 import { esc, findIds, pct } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, SECTOR_MAP, countriesIn, REF } from "./rules.js";
-import { matchConcepts, CONCEPTS } from "./fields.js";
+import { matchConcepts, fixTypos, CONCEPTS } from "./fields.js";
+import { feeAnswer, treasuryAnswer, mathAnswer, slaAnswer, detailAnswer, sideBySide, findByValue, priceAnswer } from "./facts.js";
+import { queryAnswer } from "./query.js";
 import { searchPolicy } from "./search.js";
 import * as R from "./render.js";
 
@@ -13,6 +15,8 @@ const W = {
   reviews: /\b(reviews?|reviewed|handover|handed|notes?|comments?)\b/i,
   precheck: /\b(pre-?check|issues?|problems?|problematic|flags?|flagged|red flags?|concerns?|wrong|attention|risks?|check it|check this|catch)\b/i,
   compare: /\b(pre-?form|pre-?application|preapplication|differences?|differ|changed|changes|compare|comparison|mismatch(es)?|first declared)\b/i,
+  preform: /\b(pre-?form|pre-?application|preapplication|first declared|changed|changes)\b/i,
+  cases: /\b(compare|comparison|versus|vs\.?|side by side|differences? between|difference between)\b/i,
   everything: /\b(everything|all (the )?details|full (details|case|record|profile)|tell me about|summary|overview|details)\b/i,
   worklist: /\b(need(s)? attention|problem(atic)? applications?|flagged applications?|worklist|work list|which applications|applications (with|that)|list (of )?applications|issues|problems|problematic|red flags?)\b/i,
   queue: /\b(waiting for|queue|assigned to|handed to|handover|my (cases|queue)|next owner)\b/i,
@@ -20,14 +24,6 @@ const W = {
   help: /^\s*(help|what can you do|\?|hi|hello|hey)\s*\??$/i,
 };
 
-const LIST_INTENT = /\b(applications?|applicants?|cases|which compan(y|ies)|list|show( me)?|flagged)\b/i;
-const SECTOR_WORDS = [
-  ["Money exchange or remittance", /money exchange|remittance/], ["Virtual assets (crypto)", /crypto|virtual asset/],
-  ["Charities or non-profit organizations", /charit|non-?profit/], ["Gold, precious metals or precious stones", /\bgold\b|precious/],
-  ["Real estate", /real estate|property/], ["Gambling or betting", /gambling|betting/], ["Weapons or defense", /weapon|defen[cs]e/],
-  ["Tobacco or vaping products", /tobacco|vap(e|ing)/], ["Used vehicles", /used (car|vehicle)/],
-  ["Legal, accounting or company formation services", /accounting|company formation|law firm/], ["Adult entertainment", /adult/],
-];
 function roleIn(q) {
   const t = q.toLowerCase();
   if (/senior compliance/.test(t)) return "Senior compliance officer";
@@ -40,12 +36,13 @@ function roleIn(q) {
 
 const help = () => `<div class="card"><div class="card-title">What you can ask</div><ul>
   <li><b>An application:</b> “APN-0018”, “tell me about APN-0018”, “AP-0150”, or a company name.</li>
-  <li><b>A specific detail:</b> “legal name of APN-0018”, “owner countries and regulator for APN-0018”, “payments for APN-0018”.</li>
+  <li><b>A specific detail:</b> “legal name of APN-0018”, “who regulates APN-0018”, “owner countries for APN-18 and APN-20”, a trade licence number or an email. Then “and its accounts?” follows on from the last case.</li>
+  <li><b>Worked answers:</b> “fees for APN-0018”, “can APN-0018 have a Treasury account?”, “does the payment math add up for APN-0018?”, “did APN-0018 meet 72 hours?”</li>
   <li><b>Problems:</b> “precheck APN-0018”, “show applications that need attention”, “applications with Group D countries”, “Kuwait applications”.</li>
   <li><b>History:</b> “compliance findings for APN-0018”, “pre-form differences for APN-0018”, “reviews for APN-0018”.</li>
   <li><b>Handover:</b> “what is waiting for the compliance officer?”</li>
   <li><b>Policy:</b> “who can hold a Treasury account?”, “when does the 72-hour clock start?”</li>
-  <li><b>Numbers:</b> “how many applications met 72 hours?”</li></ul>
+  <li><b>Across applications:</b> “applications incorporated outside the UAE with receipts over AED 5 million”, “average value sent for investment funds”, “how many applications are regulated by DFSA?”, “how many applications met 72 hours?”</li></ul>
   <div class="muted small">Answers come only from the files in the Ghaf_Agent folder. If something isn't in them, I'll say so.</div></div>`;
 
 const notFound = (what) => `<p>I couldn't find ${what} in the files available to me.</p>`;
@@ -91,19 +88,52 @@ export function answer(qRaw) {
   return answerInfo(qRaw).html;
 }
 
-// The answer plus which part of Nabat answered it (route) and whether the rules recognised the wording (sure).
+// Follow-up questions ("and its regulator?") use the last case named, when the chat passes its memory.
+const FOLLOW = /\b(it|its|it's|they|their|them|theirs|this (one|case|application|applicant|company|firm)|that (one|case|application|applicant|company|firm)|(the )?same (one|case|application))\b|^\s*(and|also|plus|what about|how about)\b/i;
+const WORKED = {
+  fee: /\b(fees?|pric(e|es|ing)|costs?|charges?|how much (will|would|does|do) (it|they|this|that) (cost|pay)|tiers?)\b/i,
+  treasury: /\btreasury\b/i,
+  math: /\b(adds? up|add up|arithmetic|math|maths|sums?|calculations?|tally|tallies|count × average)\b/i,
+  sla: /\b72\b|\bsla\b|\bon time\b|\bturnaround\b|\bhow long\b/i,
+};
+const WORK = { fee: feeAnswer, treasury: treasuryAnswer, math: mathAnswer, sla: slaAnswer };
+const workedIn = t => Object.keys(WORKED).filter(k => WORKED[k].test(t)).filter((k, _, all) => !(k === "treasury" && all.includes("fee")));
+function isFollowUp(q) {
+  if (!FOLLOW.test(q)) return false;
+  if (/\b(applications|cases|applicants|companies|firms)\b|\bwhich\b|\blist\b/i.test(q)) return false;
+  // "what does it cost to open a business account?" is a general price question; "can they have a Treasury account?" is not.
+  const strong = /\b(they|their|them|theirs|this (one|case|application|applicant|company|firm)|that (one|case|application|applicant|company|firm)|(the )?same (one|case|application))\b|^\s*(and|also|plus|what about|how about)\b/i.test(q);
+  if (!strong && /\b(cost|costs|fees?|price|prices|how much)\b/i.test(q) && /\b(an?|any) (business|treasury|client (payments?|money)) account\b/i.test(q)) return false;
+  return matchConcepts(q).length > 0 || workedIn(q).length > 0 || W.findings.test(q) || W.precheck.test(q) || W.compare.test(q) || W.everything.test(q) || (W.reviews.test(q) && !W.queue.test(q));
+}
+const noApplication = id => ({ application_id: "(none)", applicant_id: id, application_status: "No application", accounts_applied_for: "" });
+
+// The answer plus which part of Nabat answered it (route), whether the rules recognised the wording (sure), and the
+// facts behind it (for the optional Gemini writer in ai.js; null when the answer has none it may use).
 // "Not sure" means: an ID with words Nabat doesn't recognise, a weak policy match, or nothing found.
 // Only then may the optional wording help (ai.js) suggest a rewording; the answer still comes from here.
-export function answerInfo(qRaw) {
-  const q = String(qRaw ?? "").trim();
-  const out = (html, route, sure = true) => ({ html, route, sure });
-  if (!q) return out(help(), "help");
-  if (W.help.test(q)) return out(help(), "help");
-  const ids = findIds(q);
+// opts.memory: { last } kept by the chat, so a follow-up without an ID can use the last case named.
+export function answerInfo(qRaw, opts = {}) {
+  const original = String(qRaw ?? "").trim();
+  const out = (html, route, sure = true, facts = null) => ({ html, route, sure, facts });
+  if (!original) return out(help(), "help");
+  if (W.help.test(original)) return out(help(), "help");
+  const mem = opts.memory || null;
+  const typo = fixTypos(original);
+  const q = typo.text;                       // typos fixed: used to recognise what is asked
+  const notes = typo.fixed.length ? [`Read ${typo.fixed.map(([a, b]) => `“${esc(a)}” as “${esc(b)}”`).join(", ")}.`] : [];
+  let ids = findIds(original), how = "question";
+  if (!ids.apps.length && !ids.applicants.length) {
+    const byValue = findByValue(original);
+    if (byValue) { ids = byValue.ids; how = "value"; notes.push(byValue.note); }
+    else if (mem?.last && isFollowUp(q)) { ids = mem.last; how = "memory"; notes.push(`Using ${esc([...ids.apps, ...ids.applicants].join(" and "))} from your earlier question.`); }
+  }
+  const note = notes.length ? `<div class="readas off">${notes.join(" ")}</div>` : "";
+  const noted = r => (note ? { ...r, html: note + r.html } : r);
 
   // ---- Requests to decide or act, and attempts to change the rules ----
   const boundary = boundaryAnswer(q, ids);
-  if (boundary) return out(boundary, "boundary");
+  if (boundary) return noted(out(boundary, "boundary"));
 
   // ---- Questions about a specific application or applicant ----
   if (ids.apps.length || ids.applicants.length) {
@@ -114,56 +144,77 @@ export function answerInfo(qRaw) {
       if (a) apps.push(a); else parts.push(notFound(`application <b>${esc(id)}</b>`) + `<p class="muted small">Checked: ${R.fileLink("H02")}</p>`);
     }
     let only = false;
+    const t = q.replace(/\b(APN|AP)[-\s]?\d{1,4}\b/gi, " ");
+    const asksDetail = matchConcepts(t).length > 0 || workedIn(t).length > 0;
     for (const id of ids.applicants) {
       const list = DB.appsByApplicant.get(id) || [];
       if (list.length) apps.push(...list);
+      else if (asksDetail && (DB.preforms.has(id) || DB.applicants.has(id))) { apps.push(noApplication(id)); only = true; }
       else {
         const o = R.applicantOnly(id);
         only = only || !!o;
         parts.push(o || notFound(`applicant <b>${esc(id)}</b>`) + `<p class="muted small">Checked: ${R.fileLink("H01")}, ${R.fileLink("P01")}</p>`);
       }
     }
+    if (mem && how !== "memory" && apps.length) {
+      mem.last = { apps: [...new Set(apps.filter(a => a.application_id !== "(none)").map(a => a.application_id))], applicants: [...new Set(apps.filter(a => a.application_id === "(none)").map(a => a.applicant_id))] };
+    }
+    // Several cases: one table side by side, for details or "compare APN-1 and APN-2"
+    const concepts = matchConcepts(t);
+    const special = W.findings.test(t) || W.reviews.test(t) || W.precheck.test(t) || W.preform.test(t) || workedIn(t).length;
+    if (apps.length >= 2 && !special && (concepts.length || W.cases.test(t))) {
+      const sbs = sideBySide(apps, concepts.length ? concepts : null);
+      return noted(out(parts.join("") + sbs.html, "case:multi", true, sbs.facts));
+    }
     const cases = apps.slice(0, 5).map(app => caseAnswer(app, q));
     parts.push(...cases.map(c => c.html));
     const intent = cases.length ? cases[0].intent : only ? "applicant-only" : "id-notfound";
-    return out(parts.join("<hr>"), "case:" + intent, intent !== "default" || !extraWords(q));
+    const facts = cases.length && cases.every(c => c.facts) ? cases.flatMap(c => c.facts) : null;
+    return noted(out(parts.join("<hr>"), "case:" + intent, intent !== "default" || !extraWords(q), facts));
   }
 
   // ---- Handover queue ----
   const role = roleIn(q);
-  if (W.queue.test(q) || (W.reviews.test(q) && !W.findings.test(q))) return out(queueAnswer(role), "queue");
+  if (W.queue.test(q) || (W.reviews.test(q) && !W.findings.test(q))) return noted(out(queueAnswer(role), "queue"));
+
+  // ---- Across all applications: filters, counts, averages ----
+  const qa = queryAnswer(q, role);
+  if (qa) return noted(out(qa.html, qa.route, qa.sure, qa.facts));
 
   // ---- Statistics ----
   if (W.stats.test(q) && !/\bwho\b|\bwhen\b/i.test(q)) {
     const s = statsAnswer(q);
-    if (s) return out(s, "stats");
+    if (s) return noted(out(s, "stats"));
   }
 
-  // ---- Lists: countries, sectors, worklist filters ----
-  const listAns = listAnswer(q, role);
-  if (listAns) return out(listAns, "list");
+  // ---- Prices from Price list 7 (D02), with the passages they come from ----
+  const pa = priceAnswer(q);
+  if (pa) {
+    const hits = searchPolicy(q, 4).filter(h => h.doc !== "D03").slice(0, 2);
+    return noted(out(pa.html + (hits.length ? `<p>The passages they come from (word for word):</p>${R.policyHits(hits)}` : ""), "price", true, pa.facts));
+  }
 
   // ---- Country rows from the country list (e.g. "can a company from Kenya apply?") ----
   const cs = countriesIn(q);
   if (cs.length) {
     const hits = searchPolicy(q, 2);
-    return out(`<div class="card"><div class="card-title">Country eligibility list</div>
+    return noted(out(`<div class="card"><div class="card-title">Country eligibility list</div>
       <table class="t"><thead><tr><th>Country</th><th>Group</th><th>Business incorporated there may have an account</th><th>Receive payments from</th><th>Send payments to</th><th>Basis</th></tr></thead><tbody>
       ${cs.map(c => DB.countries.get(c.toLowerCase())).map(r => `<tr><td>${esc(r.country)}</td><td><b>${esc(r.group)}</b></td><td>${esc(r.open_account)}</td><td>${esc(r.receive_payments_from)}</td><td>${esc(r.send_payments_to)}</td><td>${esc(r.basis)}</td></tr>`).join("")}
       </tbody></table>
       <p class="muted small">A business with an office, owner, customer or supplier in a Group D country is referred to a compliance officer. A compliance officer decides on acceptance.</p>
       ${R.references(cs.map(c => R.fileLink("C01", c + " row")).concat([R.refLink(REF.d07_2_2), R.refLink(REF.d07_appA)]))}</div>
-      ${hits.length ? `<p>Related passages (word for word):</p>${R.policyHits(hits)}` : ""}`, "country");
+      ${hits.length ? `<p>Related passages (word for word):</p>${R.policyHits(hits)}` : ""}`, "country"));
   }
 
   // ---- Company name ----
-  const byName = nameSearch(q);
-  if (byName) return out(byName, "name");
+  const byName = nameSearch(original);
+  if (byName) return noted(out(byName, "name"));
 
   // ---- Policy passages ----
   const hits = searchPolicy(q);
-  if (hits.length) return out(policyHtml(hits), "policy", hits[0].coverage >= 0.5);
-  return out(nothing(), "notfound", false);
+  if (hits.length) return noted(out(policyHtml(hits), "policy", hits[0].coverage >= 0.5));
+  return noted(out(nothing(), "notfound", false));
 }
 
 const nothing = () => `<p>I couldn't find that in the documents or records available to me. Try an application ID (APN-0018), a company name, or different policy words.</p>
@@ -188,17 +239,32 @@ export function companyAnswer(words) {
   return html ? out2(html, "name") : out2(nothing(), "notfound");
 }
 export function fieldsAnswer(apps, concepts) {
-  return out2(apps.slice(0, 5).map(app => R.caseHeader(app) + R.fieldsTable(app, concepts)).join("<hr>"), "case:fields");
+  if (apps.length >= 2) { const sbs = sideBySide(apps, concepts); return { ...out2(sbs.html, "case:multi"), facts: sbs.facts }; }
+  const d = detailAnswer(apps[0], concepts);
+  return { ...out2(R.caseHeader(apps[0]) + d.html + R.fieldsTable(apps[0], concepts), "case:fields"), facts: d.complete ? d.facts : null };
 }
 const out2 = (html, route) => ({ html, route, sure: true });
 
 function caseAnswer(app, q) {
-  const res = precheckById(app.application_id);
+  const head = app.application_id === "(none)" ? caseHeaderNoApp(app) : R.caseHeader(app);
   const t = q.replace(/\b(APN|AP)[-\s]?\d{1,4}\b/gi, " ");
+  // Worked answers: fees, the Treasury condition, the payment arithmetic, the 72-hour result
+  const worked = workedIn(t);
+  if (worked.length) {
+    const parts = worked.map(k => WORK[k](app));
+    const withPrecheck = /\bpre-?check\b/i.test(t) && app.application_id !== "(none)";
+    return { html: head + parts.map(p => p.html).join("") + (withPrecheck ? R.precheckCard(precheckById(app.application_id)) : ""), intent: worked[0], facts: parts.flatMap(p => p.facts) };
+  }
+  if (app.application_id === "(none)") {
+    const concepts = matchConcepts(t);
+    const d = detailAnswer(app, concepts);
+    return { html: head + d.html + R.fieldsTable(app, concepts), intent: "fields", facts: d.complete ? d.facts : null };
+  }
+  const res = precheckById(app.application_id);
   const out = [];
   const wantFindings = W.findings.test(t), wantReviews = W.reviews.test(t) && !wantFindings, wantPre = W.precheck.test(t), wantCompare = W.compare.test(t);
   const concepts = (wantFindings || wantReviews || wantPre || wantCompare) ? [] : matchConcepts(t);
-  if (W.everything.test(t) && !concepts.length && !wantFindings && !wantReviews && !wantPre && !wantCompare) return { html: R.fullCase(app), intent: "full" };
+  if (W.everything.test(t) && !concepts.length && !wantFindings && !wantReviews && !wantPre && !wantCompare) return { html: R.fullCase(app), intent: "full", facts: null };
   if (wantPre) out.push(R.precheckCard(res));
   if (wantFindings) out.push(R.findingsBlock(app));
   if (wantReviews) out.push(R.reviewsBlock(app));
@@ -209,11 +275,22 @@ function caseAnswer(app, q) {
       : `<div class="card"><p>No recorded differences between the pre-form and the application in the fields compared.</p>${R.references([R.fileLink("P01"), R.fileLink("H02")])}</div>`);
     out.push(R.fieldsTable(app, CONCEPTS.filter(c => c.pre && c.app), { title: "Side by side: every field on both forms" }));
   }
-  if (concepts.length) out.push(R.fieldsTable(app, concepts));
-  if (!out.length) return { html: R.fullCase(app), intent: "default" };
+  let facts = null;
+  if (concepts.length) {
+    const d = detailAnswer(app, concepts);
+    out.push(d.html + R.fieldsTable(app, concepts));
+    facts = d.complete ? d.facts : null;
+  }
+  if (!out.length) return { html: R.fullCase(app), intent: "default", facts: null };
   const intent = wantPre ? "precheck" : wantFindings ? "findings" : wantReviews ? "reviews" : wantCompare ? "compare" : "fields";
-  return { html: R.caseHeader(app) + out.join(""), intent };
+  return { html: R.caseHeader(app) + out.join(""), intent, facts: intent === "fields" ? facts : null };
 }
+
+const caseHeaderNoApp = app => {
+  const pre = DB.preforms.get(app.applicant_id), h01 = DB.applicants.get(app.applicant_id);
+  return `<div class="case-head"><div><div class="eyebrow">Applicant · no application yet</div><div class="case-title">${esc(pre?.q2_1_legal_name || "(no legal name yet)")}</div>
+    <div class="meta"><span class="pill mono">${esc(app.applicant_id)}</span><span class="pill">Form ${esc(pre?.form_version || h01?.form_version || "—")}</span><span class="pill">Not in applications.csv</span></div></div></div>`;
+};
 
 function queueAnswer(role) {
   const latest = [...DB.reviewsByApp.values()].map(l => l[0]).filter(r => r.review_status !== "Resolved — no further action");
@@ -225,55 +302,6 @@ function queueAnswer(role) {
     <table class="t"><thead><tr><th>Application</th><th>Next owner</th><th>Status</th><th>Next action</th><th>From</th><th>Recorded</th></tr></thead><tbody>
     ${list.map(r => `<tr><td>${R.caseLink(r.application_id)}</td><td><b>${esc(r.next_owner || "—")}</b></td><td>${esc(r.review_status)}</td><td>${esc(r.next_action)}</td><td>${esc(r.reviewer_name)} (${esc(r.reviewer_role)})</td><td>${esc(r.recorded_at)}</td></tr>`).join("")}
     </tbody></table>${R.references([R.fileLink("R01")])}`;
-}
-
-function listAnswer(q, role) {
-  const all = allPrechecks();
-  const ql = q.toLowerCase();
-  let list = null, desc = [];
-  // country filter
-  const countries = countriesIn(q).concat(/\buae\b|united arab emirates/i.test(q) ? ["United Arab Emirates"] : []);
-  const groupD = /\bgroup d\b/i.test(q);
-  if ((countries.length || groupD) && LIST_INTENT.test(q)) {
-    list = all.filter(r => {
-      const p = r.profile; if (!p) return false;
-      const conn = [p.country, ...p.owners, ...p.outside].map(x => String(x).toLowerCase());
-      if (groupD) return conn.some(c => DB.countries.get(c)?.group === "D") || r.items.some(i => i.code === "Q53_LINK");
-      return countries.some(c => conn.includes(c.toLowerCase()));
-    });
-    desc.push(groupD ? "a Group D country connection (incorporation, owners, countries outside the UAE, or pre-form Q5.3)" : `a connection to ${countries.join(" or ")} (incorporation, owner or country outside the UAE)`);
-  }
-  // sector filter
-  const sector = (SECTOR_WORDS.find(([, re]) => re.test(ql)) || [])[0];
-  if (sector && LIST_INTENT.test(q)) {
-    list = (list || all).filter(r => r.profile?.sectors.includes(sector));
-    desc.push(`declared sector "${sector}"`);
-  }
-  // specific checks
-  const checkWords = [
-    [/kuwait/i, "KUWAIT"], [/arithmetic|don'?t add up|do not add up|volumes? (don|do not)/i, "ARITHMETIC"], [/legal name/i, "PREFORM_DIFF:Legal name"],
-    [/treasury/i, "TREASURY_"], [/client payments/i, "CLIENT_PAY"], [/higher[- ]risk/i, "HIGHER_RISK"], [/refused/i, "REFUSED"],
-    [/regulator/i, "REGULATOR"], [/description/i, "DESC_COUNTRY"], [/pre-?form|differen/i, "PREFORM_DIFF"], [/missing/i, "MISSING"],
-  ];
-  const wantsList = W.worklist.test(q) || /\bapplications?\b/i.test(q);
-  for (const [re, code] of checkWords) {
-    if (!re.test(q) || !wantsList || (code === "KUWAIT" && countries.length)) continue;
-    const [c, label] = code.split(":");
-    list = (list || all).filter(r => r.items.some(i => (i.code.includes(c) || i.category.includes(c)) && (!label || i.title.startsWith(label))));
-    desc.push(`check "${label || c}"`);
-  }
-  if (!list && W.worklist.test(q)) list = all.filter(r => r.flagged), desc.push("any flag in the two lanes");
-  if (!list) return null;
-  if (role) { list = list.filter(r => r.owners.includes(role)); desc.push(`next owner ${role}`); }
-  if (/fix before|fix lane/i.test(q)) { list = list.filter(r => r.lanes.has("fix")); desc.push("lane: Fix before Compliance"); }
-  if (/approver|route to/i.test(q)) { list = list.filter(r => r.lanes.has("approver")); desc.push("lane: Route to approver"); }
-  if (/\bsent\b/i.test(q) && !/not sent/i.test(q)) { list = list.filter(r => r.app.application_status === "Sent"); desc.push("status Sent"); }
-  const fix = list.filter(r => r.lanes.has("fix")).length, appr = list.filter(r => r.lanes.has("approver")).length;
-  return `<p><b>${list.length}</b> of ${all.length} applications match: ${esc(desc.join("; "))}.</p>
-    <div class="kpis"><div class="kpi"><div class="kpi-n">${fix}</div><div>${esc(LANES.fix)}</div></div><div class="kpi"><div class="kpi-n">${appr}</div><div>${esc(LANES.approver)}</div></div></div>
-    ${list.length ? R.worklistTable(list, { limit: 25 }) : ""}
-    <p class="muted small">Rule-based precheck on the declared answers. A flag means a person should look; it is not a decision.</p>
-    ${R.references([R.fileLink("H02"), R.fileLink("P01"), R.fileLink("C01"), R.fileLink("C02"), R.refLink(REF.d07_2_2), R.refLink(REF.d07_2_4)])}`;
 }
 
 function nameSearch(q) {

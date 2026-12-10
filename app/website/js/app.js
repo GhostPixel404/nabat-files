@@ -8,6 +8,7 @@ import { setWordingHelp, wordingHelp, reply, exactAnswer, connectHostedHelp } fr
 import { searchPolicy } from "./search.js";
 import * as R from "./render.js";
 import { renderEvidence } from "./evidence.js";
+import { initAppearance } from "./theme.js";
 
 const $ = s => document.querySelector(s);
 const main = () => $("#main");
@@ -20,7 +21,7 @@ const chatLog = [];  // {who, html}
 const INTRO = `Ask me about an application (for example <b>APN-0018</b>), a specific detail, the applications that need attention, or a policy question.
   I answer only from the files in the Ghaf_Agent folder and show where each answer comes from. A person makes every decision.`;
 const GREETING = `<p>Hi, I'm <b>Nabat</b>, Ghaf Bank's precheck assistant for the onboarding team.</p><p>${INTRO}</p>`;
-const CHIPS = ["Show applications that need attention", "Tell me about APN-0018", "Owner countries and regulator for APN-0018", "Compliance findings for APN-0018", "What is waiting for the relationship manager?", "Who can hold a Treasury account?", "Which applications have a Group D country connection?", "How many applications met 72 hours?"];
+const CHIPS = ["Show applications that need attention", "Tell me about APN-0018", "Owner countries and regulator for APN-0018", "Compliance findings for APN-0018", "Fees for APN-0018", "Who can hold a Treasury account?", "Applications incorporated outside the UAE with receipts over AED 5 million", "How many applications met 72 hours?"];
 const AVATAR = `<img class="avatar" src="img/logo.svg" width="32" height="32" alt="Nabat">`;
 const SEND_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 
@@ -30,7 +31,7 @@ function chatPage() {
     <div class="chat-log" id="log" aria-live="polite"></div>
     <div class="composer">
       <form class="chat-input" id="chatform"><input id="q" autocomplete="off" placeholder="Ask about an application, a detail, the worklist or a policy" aria-label="Message"><button class="primary send" type="submit" aria-label="Send">${SEND_ICON}</button></form>
-      <div class="composer-hint">Answers come only from the files in the Ghaf_Agent folder · ${wordingHelp().on ? `<span title="When Nabat doesn't recognise your wording, Gemini suggests which known question you mean. Only your question is sent; the answer comes from the files.">Wording help: Gemini</span> · ` : ""}Press Enter to send</div>
+      <div class="composer-hint">Answers come only from the files in the Ghaf_Agent folder · ${wordingHelp().on ? `<span title="When Nabat doesn't recognise your wording, Gemini suggests which known question you mean.${wordingHelp().write ? " When Nabat has answered, Gemini may put its facts into a sentence, which Nabat checks against those facts." : ""} The answer always comes from the files.">Wording help: Gemini</span> · ` : ""}Press Enter to send</div>
     </div>
   </div>`;
   const log = $("#log");
@@ -282,7 +283,7 @@ function aboutPage() {
       <li>Document pages are not in the files: readability, validity and the name on the trade licence are always “Not checked”.</li>
       <li>The sector mapping (form labels → industry list) is the app's interpretation and should be confirmed by staff.</li>
       <li>The exports are static: status is “as exported”, not live.</li>
-      <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "the Lovable app's server (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files. On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, the wording-help route in the published Lovable app."}</li>
+      <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "the Lovable app's server (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files.${wordingHelp().write ? ` When the rules have answered, Gemini may also put the answer's facts into a sentence (shown as “Written by Gemini from the facts below”). It is sent the question and those facts only: IDs, categories, numbers and dates, never a name, a contact detail, a licence number or free text. Nabat checks every ID, number, date, country and listed value in the sentence against the facts and blocks decision words; if anything doesn't match, the sentence isn't shown.` : ""} On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, the wording-help route in the published Lovable app."}</li>
       ${REVIEWS.store === "shared"
         ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`
         : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
@@ -380,6 +381,7 @@ $("#signout").addEventListener("click", async () => {
 
 (async function start() {
   window.__nabatStarted = true;  // stops the "how to start" notice in index.html
+  initAppearance();
   try {
     SERVER = await serverStatus();
     const user = SERVER.ok ? (SERVER.signedIn ? SERVER.user : null) : browserSession();
