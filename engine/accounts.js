@@ -141,8 +141,21 @@ export async function renderAdmin(el, { me = account() } = {}) {
     }
   };
 
+  // The role each person had when the entry was made. A database without the actor_role column (before the
+  // roles update) still works: the log is read without it and the Role column says so.
+  let logCols = "at,actor_email,actor_role,action,application_id,detail";
+  const logTable = async (offset, limit, opts) => {
+    try {
+      return await table(logQuery(offset, limit), opts);
+    } catch (e) {
+      if (!logCols.includes("actor_role") || !/actor_role|column/i.test(e.message)) throw e;
+      logCols = logCols.replace(",actor_role", "");
+      state.noRole = true;
+      return table(logQuery(offset, limit), opts);
+    }
+  };
   const logQuery = (offset, limit) => {
-    const f = state.filters, q = ["select=at,actor_email,action,application_id,detail", "order=at.desc", `offset=${offset}`, `limit=${limit}`];
+    const f = state.filters, q = [`select=${logCols}`, "order=at.desc", `offset=${offset}`, `limit=${limit}`];
     if (f.actor) q.push(`actor_email=eq.${encodeURIComponent(f.actor)}`);
     if (f.action) q.push(`action=eq.${encodeURIComponent(f.action)}`);
     if (f.case) q.push(`application_id=eq.${encodeURIComponent(f.case)}`);
@@ -150,20 +163,21 @@ export async function renderAdmin(el, { me = account() } = {}) {
     if (f.to) q.push(`at=lt.${encodeURIComponent(new Date(new Date(f.to + "T00:00:00").getTime() + 864e5).toISOString())}`);
     return "activity_log?" + q.join("&");
   };
-  const logRow = r => `<tr><td>${fmtTime(r.at)}</td><td>${esc(r.actor_email || "—")}</td><td>${esc(r.action)}</td>
+  const logRow = r => `<tr><td>${fmtTime(r.at)}</td><td>${esc(r.actor_email || "—")}</td><td>${esc(r.actor_role || "—")}</td><td>${esc(r.action)}</td>
     <td>${r.application_id ? `<a class="mono" href="#/case/${esc(r.application_id)}">${esc(r.application_id)}</a>` : "—"}</td><td>${esc(r.detail || "")}</td></tr>`;
   const drawLog = () => {
     const desc = Object.entries(state.filters).filter(([, v]) => v).map(([k, v]) => `${k === "actor" ? "person" : k} ${v}`).join("; ");
     $("#log-list").innerHTML = state.log.length
       ? `<p class="small">${state.total == null ? state.log.length : state.total.toLocaleString("en-US")} entr${(state.total ?? state.log.length) === 1 ? "y" : "ies"}${desc ? ` (${esc(desc)})` : ""}; newest first.</p>
-         <div class="table-wrap"><table class="t log"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Case</th><th>Detail</th></tr></thead><tbody>${state.log.map(logRow).join("")}</tbody></table></div>
+         <div class="table-wrap"><table class="t log"><thead><tr><th>When</th><th>Who</th><th>Role</th><th>Action</th><th>Case</th><th>Detail</th></tr></thead><tbody>${state.log.map(logRow).join("")}</tbody></table></div>
+         ${state.noRole ? `<p class="small muted">Roles aren't recorded yet: the database update that adds them hasn't been run.</p>` : `<p class="small muted">Role is the person's role on the staff list when the entry was made; “· Admin” marks the decision owner. Entries from before roles were recorded show —.</p>`}
          ${state.total != null && state.log.length < state.total ? `<button type="button" class="btn" id="log-more">Show ${Math.min(PAGE, state.total - state.log.length)} older entries</button>` : ""}`
       : `<p class="muted">No entries${desc ? ` for ${esc(desc)}` : " yet"}.</p>`;
     if (state.caseIgnored) $("#log-list").insertAdjacentHTML("afterbegin", `<p class="small warn-text">The case filter is off: “${esc(state.caseIgnored)}” isn't a full ID. Type one like APN-0018 or AP-0042.</p>`);
   };
   const loadLog = async (more = false) => {
     try {
-      const { data, total } = await table(logQuery(more ? state.log.length : 0, PAGE), { count: true });
+      const { data, total } = await logTable(more ? state.log.length : 0, PAGE, { count: true });
       state.log = more ? state.log.concat(data || []) : data || [];
       state.total = total;
       drawLog();
@@ -240,7 +254,7 @@ export async function renderAdmin(el, { me = account() } = {}) {
     try {
       const all = [];
       for (let from = 0; ; from += 1000) {
-        const { data } = await table(logQuery(from, 1000));
+        const { data } = await logTable(from, 1000);
         all.push(...(data || []));
         if (!data || data.length < 1000) break;
       }
@@ -253,7 +267,7 @@ export async function renderAdmin(el, { me = account() } = {}) {
 }
 
 // The activity log as CSV. Cells that start with = + - @ get a leading ' so a spreadsheet never runs them as formulas.
-export const LOG_FIELDS = ["at", "actor_email", "action", "application_id", "detail"];
+export const LOG_FIELDS = ["at", "actor_email", "actor_role", "action", "application_id", "detail"];
 export function activityCsv(rows) {
   const cell = v => {
     let t = String(v ?? "").replace(/\r\n?/g, "\n");
