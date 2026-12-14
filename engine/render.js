@@ -251,12 +251,12 @@ export function policyHits(hits) {
 export function caseSections(app, opts = {}) {
   const res = precheckById(app.application_id);
   return {
-    top: `${caseHeader(app, { onPage: true })}${precheckCard(res, { compact: true })}${findingsBlock(app)}`,
+    top: `${caseHeader(app, { onPage: true })}${precheckCard(res, { compact: true })}${documentsBlock(app, res)}${findingsBlock(app)}`,
     reviews: reviewsSummary(app),
     reviewsRefs: reviewsRefs(app),
     details: `<div class="card"><div class="card-title">All recorded details</div>
       <div class="muted small">Grouped by topic. Click a group to open it. Contact details are for drafting applicant messages only.</div>
       ${allDetails(app, { openGroups: opts.openGroups || ["business", "licence", "accounts", "countries", "sectors", "in", "out"] })}</div>
-    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03")]))}`,
+    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03"), DB.documents ? fileLink("H05") : ""]))}`,
   };
 }
