@@ -446,7 +446,10 @@ function glanceTile(app) {
     <dl class="glance-grid">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${show(v)}</dd></div>`).join("")}</dl></section>`;
 }
 
-export function caseDashboard(app, opts = {}) {
+// The case page in parts: the header, the At a glance strip, the five tabs (key, label, count, content) and the
+// references. caseDashboard puts them together for the local app. The Lovable app builds the tabs in React from the
+// same parts and puts its own review form in the Reviews tab, so both apps show the same content.
+export function caseParts(app, opts = {}) {
   const res = precheckById(app.application_id);
   const id = app.application_id;
   const docs = DB.documents ? DB.docsByApp.get(id) || [] : [];
@@ -454,7 +457,6 @@ export function caseDashboard(app, opts = {}) {
   const docFlagged = docs.filter(d => flaggedIds.has(d.document_id)).length;
   const hist = (DB.findingsByApp.get(id) || []).length;
   const nRev = (DB.reviewsByApp.get(id) || []).length;
-  const active = opts.tab || "findings";
   const tabs = [
     ["findings", "Findings", res.items.filter(isFlag).length, findingsPanel(res)],
     ["documents", "Documents", docs.length, documentsBlock(app, res, { open: true }) || `<p class="muted">The document register has no documents for ${esc(id)}.</p>`],
@@ -464,16 +466,108 @@ export function caseDashboard(app, opts = {}) {
       <p class="panel-sub">Grouped by topic. Click a group to open it. Contact details are for drafting applicant messages only.</p></div></div>
       ${allDetails(app, { openGroups: opts.openGroups || ["business", "accounts"] })}`],
   ];
+  return {
+    hero: caseHero(app, res, docs, docFlagged),
+    glance: glanceTile(app),
+    tabs: tabs.map(([key, label, count, html]) => ({ key, label, count, html })),
+    references: references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03"), DB.documents ? fileLink("H05") : ""])),
+  };
+}
+
+// opts: tab (the open tab), canWrite (the local review form), reviewsHtml (other HTML for the Reviews tab: the Lovable
+// app passes its reviews card with an empty #review-form-slot, where it puts its own React review form).
+export function caseDashboard(app, opts = {}) {
+  const id = app.application_id;
+  const active = opts.tab || "findings";
+  const { hero, glance, tabs, references: refs } = caseParts(app, opts);
+  if (opts.reviewsHtml != null) tabs.find(t => t.key === "reviews").html = opts.reviewsHtml;
   return `<div class="case-dash" data-app="${esc(id)}">
-    ${caseHero(app, res, docs, docFlagged)}
+    ${hero}
     <div class="dash-grid">
       <div class="dash-main">
-        ${glanceTile(app)}
-        <div class="case-tabs" role="tablist" aria-label="Case sections">${tabs.map(([k, label, n]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${k === active}" tabindex="${k === active ? 0 : -1}" data-tab="${k}"><span>${label}</span>${n == null ? "" : `<span class="tab-n">${n}</span>`}</button>`).join("")}</div>
-        ${tabs.map(([k, , , body]) => `<section class="case-panel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}"${k === active ? "" : " hidden"}>${body}</section>`).join("")}
+        ${glance}
+        <div class="case-tabs" role="tablist" aria-label="Case sections">${tabs.map(({ key: k, label, count: n }) => `<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${k === active}" tabindex="${k === active ? 0 : -1}" data-tab="${k}"><span>${label}</span>${n == null ? "" : `<span class="tab-n">${n}</span>`}</button>`).join("")}</div>
+        ${tabs.map(({ key: k, html: body }) => `<section class="case-panel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}"${k === active ? "" : " hidden"}>${body}</section>`).join("")}
       </div>
       <aside class="dash-side"><div id="staff-check-slot">${staffCheckBox(app)}</div></aside>
     </div>
-    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03"), DB.documents ? fileLink("H05") : ""]))}
+    ${refs}
   </div>`;
+}
+
+// ---------- Page behaviour shared by the local app and the Lovable app (plain DOM, no app state) ----------
+
+// The case dashboard: tabs (no hash change: the hash is the router), arrow keys on the tabs, "Open all" in a panel,
+// and the header's shortcuts (the counts open a tab; "Record a review" opens Reviews and puts the cursor in its form).
+// onTab(key) is told whenever the open tab changes.
+export function wireCaseDash(dash, { onTab } = {}) {
+  if (!dash) return;
+  const tabs = [...dash.querySelectorAll('.case-tabs [role="tab"]')];
+  const bar = dash.querySelector(".case-tabs");
+  if (!bar) return;
+  const select = (key, focus) => {
+    for (const t of tabs) {
+      const on = t.dataset.tab === key;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      const panel = dash.querySelector("#" + t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+      if (on && focus) t.focus();
+    }
+    onTab?.(key);
+  };
+  dash.addEventListener("click", e => {
+    const exp = e.target.closest("[data-expand]");
+    if (exp) {
+      const open = exp.getAttribute("aria-pressed") !== "true";
+      exp.closest(".case-panel").querySelectorAll("details.frow").forEach(d => (d.open = open));
+      exp.setAttribute("aria-pressed", open);
+      exp.textContent = open ? "Close all" : "Open all";
+      return;
+    }
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    select(b.dataset.tab, false);
+    if (b.getAttribute("role") === "tab") return;
+    // A header count or button: bring the tabs into view, and for "Record a review" put the cursor in the form.
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const review = b.dataset.focus === "review";
+    const target = review ? dash.querySelector("#panel-reviews form") || dash.querySelector("#reviews") : bar;
+    target?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    if (review) dash.querySelector('#panel-reviews form :is(input:not([type="hidden"]), select, textarea)')?.focus({ preventScroll: true });
+  });
+  bar.addEventListener("keydown", e => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    select(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
+  });
+}
+
+// The Files home: the ask box opens Ask Nabat with the question (onAsk(q), or #/ask?q=… without one), and each
+// drawer's "+N / Show 40 more" adds the next files to the same drawer and moves to the first new one.
+export function wireFilesHome(root, { onAsk } = {}) {
+  if (!root) return;
+  root.querySelector("#heroask")?.addEventListener("submit", e => {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q") || "").trim();
+    if (onAsk) onAsk(q); else location.hash = "#/ask" + (q ? "?q=" + encodeURIComponent(q) : "");
+  });
+  root.querySelectorAll("[data-more]").forEach(btn => btn.addEventListener("click", () => {
+    const rack = root.querySelector("#rack-" + btn.dataset.more), end = btn.closest("li");
+    if (!rack || !end) return;
+    const start = rack.querySelectorAll(":scope > li:not(.rack-end)").length;
+    const next = drawerFiles(btn.dataset.more, start);
+    end.insertAdjacentHTML("beforebegin", next.html);
+    if (next.left > 0) btn.innerHTML = next.more; else end.remove();
+    const live = root.querySelector("#drawer-live");
+    if (live) live.textContent = next.said;
+    const first = rack.children[start];
+    if (!first) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rack.scrollTo({ left: Math.max(0, first.offsetLeft - 30), behavior: reduce ? "auto" : "smooth" });
+    first.querySelector("a")?.focus({ preventScroll: true });
+  }));
 }

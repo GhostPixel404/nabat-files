@@ -44,25 +44,7 @@ const SEND_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14
 // The application files in drawers and the source files (render.js filesHome). The ask box hands the question to Ask Nabat.
 function filesPage() {
   main().innerHTML = R.filesHome();
-  // "+N / Show 40 more" adds the next files to the same drawer and moves to the first new one.
-  main().querySelectorAll("[data-more]").forEach(btn => btn.addEventListener("click", () => {
-    const rack = document.getElementById("rack-" + btn.dataset.more), end = btn.closest("li");
-    const start = rack.querySelectorAll(":scope > li:not(.rack-end)").length;
-    const next = R.drawerFiles(btn.dataset.more, start);
-    end.insertAdjacentHTML("beforebegin", next.html);
-    if (next.left > 0) btn.innerHTML = next.more; else end.remove();
-    $("#drawer-live").textContent = next.said;
-    const first = rack.children[start];
-    if (!first) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    rack.scrollTo({ left: Math.max(0, first.offsetLeft - 30), behavior: reduce ? "auto" : "smooth" });
-    first.querySelector("a")?.focus({ preventScroll: true });
-  }));
-  $("#heroask").addEventListener("submit", e => {
-    e.preventDefault();
-    const q = new FormData(e.currentTarget).get("q").trim();
-    location.hash = "#/ask" + (q ? "?q=" + encodeURIComponent(q) : "");
-  });
+  R.wireFilesHome(main());   // the ask box, and "Show 40 more" in each drawer (shared with the Lovable app)
 }
 
 // ---------- Ask Nabat (chat) ----------
@@ -221,52 +203,9 @@ function casePage(id, focusReview) {
   mountStaffCheck(document.getElementById("staff-check-slot"), id, {
     onSaved: (saved, outcome) => { casePage(id); toast(`Staff check saved: ${OUTCOMES[outcome].short}${saved?.review_id ? ` (review ${saved.review_id})` : ""}`); },
   });
-  wireCaseDash(main().querySelector(".case-dash"));
+  R.wireCaseDash(main().querySelector(".case-dash"));   // tabs and header shortcuts (shared with the Lovable app)
   if (ACCOUNTS) logCaseOpened(id, "case page");
   if (focusReview) document.querySelector(".case-tabs")?.scrollIntoView({ block: "start" });
-}
-
-// The case dashboard's tabs (no hash change: the hash is the router), the "Open all" toggle and the hero shortcuts.
-function wireCaseDash(dash) {
-  if (!dash) return;
-  const tabs = [...dash.querySelectorAll('.case-tabs [role="tab"]')];
-  const bar = dash.querySelector(".case-tabs");
-  const select = (key, focus) => {
-    for (const t of tabs) {
-      const on = t.dataset.tab === key;
-      t.setAttribute("aria-selected", on);
-      t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
-      if (on && focus) t.focus();
-    }
-  };
-  dash.addEventListener("click", e => {
-    const exp = e.target.closest("[data-expand]");
-    if (exp) {
-      const open = exp.getAttribute("aria-pressed") !== "true";
-      exp.closest(".case-panel").querySelectorAll("details.frow").forEach(d => (d.open = open));
-      exp.setAttribute("aria-pressed", open);
-      exp.textContent = open ? "Close all" : "Open all";
-      return;
-    }
-    const b = e.target.closest("[data-tab]");
-    if (!b) return;
-    select(b.dataset.tab, false);
-    if (b.getAttribute("role") === "tab") return;
-    // A hero stat or button: bring the tabs into view, and for "Record a review" put the cursor in the form.
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const target = b.dataset.focus === "review" ? dash.querySelector("#panel-reviews .review-form") || dash.querySelector("#reviews") : bar;
-    target?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    if (b.dataset.focus === "review") dash.querySelector("#panel-reviews .review-form :is(input, select, textarea)")?.focus({ preventScroll: true });
-  });
-  bar.addEventListener("keydown", e => {
-    const i = tabs.indexOf(document.activeElement);
-    if (i < 0) return;
-    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-    if (next == null) return;
-    e.preventDefault();
-    select(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
-  });
 }
 
 async function onReviewSubmit(form) {
