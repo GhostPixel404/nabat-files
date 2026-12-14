@@ -6,7 +6,7 @@
 // Some checks use a "test copy": a copy of one real record with one value changed, kept in memory only.
 import { DB } from "./data.js";
 import { splitList, esc, pct } from "./util.js";
-import { precheck, allPrechecks, REF, ROLES } from "./rules.js";
+import { precheck, allPrechecks, REF, ROLES, CATEGORY } from "./rules.js";
 import { answer, answerInfo } from "./chat.js";
 import { PRICES, tierFor, feeAnswer, treasuryAnswer, mathAnswer, slaAnswer, safeForWriter } from "./facts.js";
 import { CONCEPTS } from "./fields.js";
@@ -47,6 +47,23 @@ function baseApp() {
   return DB.applications.find(a => isSent(a) && a.holds_financial_license !== "Yes" && a.business_type !== "Investment fund or asset manager" && a.business_type !== "Licensed payment or financial firm");
 }
 const copyOf = (app, changes) => ({ ...app, ...changes });
+// A test document for an application: a readable English company document sent on 14 July 2025, unless changed.
+const docOf = (app, code, changes = {}) => ({ document_id: `TEST-${code}`, applicant_id: app.applicant_id, application_id: app.application_id, document_code: code,
+  document_type: code, person_name: "", name_on_document: app.legal_name, sent_at: "2025-07-14 09:00", issue_date: "2025-07-01", expiry_date: "",
+  language: "English", certified_translation: "", readable: "Yes", ...changes });
+// Runs fn with the application's pre-form answers changed in memory, then puts the real answers back.
+function withPreform(app, changes, fn) {
+  const real = DB.preforms.get(app.applicant_id);
+  DB.preforms.set(app.applicant_id, { ...(real || { applicant_id: app.applicant_id }), ...changes });
+  try { return fn(); } finally { real ? DB.preforms.set(app.applicant_id, real) : DB.preforms.delete(app.applicant_id); }
+}
+const docFlagged = (res, code, id) => res.items.some(i => i.code === code && (i.docs || []).includes(id));
+const flaggedDocs = (codesWanted) => new Set(allPrechecks().flatMap(r => r.items.filter(i => codesWanted.includes(i.code)).flatMap(i => i.docs || [])));
+// Days between two YYYY-MM-DD dates, and the same day n months earlier: written here again, not taken from the rules code.
+const dayNo = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000;
+const backMonths = (d, n) => { const t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 - n, 1)); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(+d.slice(8, 10), last)).padStart(2, "0")}`; };
+const addDays = (d, n) => new Date((dayNo(d) + n) * 86400000).toISOString().slice(0, 10);
 
 // The first detail in the chat's one-line answer: { label, value }.
 function firstDetail(html) {
@@ -74,6 +91,8 @@ const HINDSIGHT = {
   "applicants.csv": ["industry_status", "policy_industry", "country_group", "eligibility_under_policy", "eligibility_reason", "offer_sent", "offer_accepted", "application_completed", "agreement_signed_account_opened", "furthest_stage"],
   "preapplication_forms.csv": ["q1_*", "q9_*", "started_date", "submitted_date", "last_saved_date", "last_section_finished", "submitted"],
   "compliance_findings.csv and applicant_attributes.csv": ["DB.findings", "DB.findingsByApp", "DB.attributes"],
+  "document_register.csv (the service officer's result)": ["check_result", "reason_not_accepted", "officer_note", "replaces_document_id"],
+  "document_requests.csv": ["DB.docRequests", "DB.docRequestsByApp", "request_id", "requested_at"],
 };
 const columnRe = name => new RegExp(name.endsWith("*") ? `\\b${name.slice(0, -1).replace(".", "\\.")}[a-z0-9_]+` : `\\b${name.replace(".", "\\.")}\\b`);
 
@@ -180,6 +199,32 @@ export const TESTS = [
     },
   },
   {
+    group: "Policy rules", title: "Currency conversion is flagged only when no Business or Treasury account is requested",
+    input: "Test copies of a licensed application whose pre-form says it will convert currencies (Q4.4 = Yes): Client payments account alone; with a Business account; with a Treasury account",
+    expect: "Only the Client payments account on its own is flagged: a firm that converts currencies uses a Business or Treasury account.", refs: [REF.d01_3_6],
+    run() {
+      const b = baseApp();
+      const fx = accounts => withPreform(b, { q4_4_convert_currencies: "Yes" }, () => has(precheck(copyOf(b, { accounts_applied_for: accounts, holds_financial_license: "Yes", regulator: "Central Bank of the UAE", financial_license_number: "TEST-1" })), "CLIENT_PAY_FX"));
+      const alone = fx("Client payments account"), withBiz = fx("Business account; Client payments account"), withTre = fx("Client payments account; Treasury account");
+      return { pass: alone && !withBiz && !withTre, result: `Copy of ${b.application_id}: alone ${alone ? "flagged" : "not flagged"}; with a Business account ${withBiz ? "flagged" : "not flagged"}; with a Treasury account ${withTre ? "flagged" : "not flagged"}.` };
+    },
+  },
+  {
+    group: "Policy rules", title: "Treasury: when the application and the form disagree about the limit, both are shown",
+    input: "APN-0849 as recorded; test copies where the application is over AED 2,000,000 but form questions 7.4 and 8.4 are not, and where both are under",
+    expect: "A disagreement is a clarification for the relationship manager showing both sets of figures; when both are under, it stays “not eligible”.", refs: [REF.d07_2_4],
+    run() {
+      const real = DB.appsById.get("APN-0849"), r = real ? precheck(real) : null;
+      const item = r?.items.find(i => i.code === "TREASURY_SOURCES_DIFFER");
+      const realOk = !!item && !has(r, "TREASURY_NOT_ELIGIBLE") && item.evidence.some(e => /q7_4/.test(e.label)) && item.evidence.some(e => /value_received_per_month_aed/.test(e.label) && /^applications/.test(e.label)) && item.owner === "Relationship manager";
+      const b = baseApp();
+      const run = (recv, f74, f84) => withPreform(b, { q7_4_value_received_per_month_aed: f74, q8_4_value_sent_per_month_aed: f84 }, () => precheck(copyOf(b, { accounts_applied_for: "Business account; Treasury account", holds_financial_license: "No", value_received_per_month_aed: String(recv), value_sent_per_month_aed: "100000" })));
+      const appOver = run(3000000, "500,001 to 2,000,000", "Up to 100,000"), bothUnder = run(1500000, "500,001 to 2,000,000", "Up to 100,000");
+      const ok = realOk && has(appOver, "TREASURY_SOURCES_DIFFER") && has(bothUnder, "TREASURY_NOT_ELIGIBLE") && !has(bothUnder, "TREASURY_SOURCES_DIFFER");
+      return { pass: ok, result: `APN-0849: ${item ? "clarification with both sets of figures" : r ? "no clarification" : "not found"}${r && has(r, "TREASURY_NOT_ELIGIBLE") ? " (also marked not eligible)" : ""}. Copy of ${b.application_id}: application over, form under → ${has(appOver, "TREASURY_SOURCES_DIFFER") ? "clarification" : "no clarification"}; both under → ${has(bothUnder, "TREASURY_NOT_ELIGIBLE") ? "not eligible" : "not flagged"}.` };
+    },
+  },
+  {
     group: "Policy rules", title: "Payment arithmetic allows only the rounding of the average",
     input: "Test copy: 10 payments × AED 100 average, stated monthly value AED 1,005, then AED 1,006",
     expect: "AED 1,005 is within rounding (10 × 0.5 = AED 5) and not flagged; AED 1,006 is flagged.", refs: [],
@@ -223,9 +268,9 @@ export const TESTS = [
     },
   },
   {
-    group: "Policy rules", title: "Documents and ownership are never marked as checked",
+    group: "Policy rules", title: "Document contents and ownership completeness stay “not checked”",
     input: "All applications",
-    expect: "Every application lists document validity and ownership completeness as not checked (only counts are in the files).", refs: [REF.d07_3, REF.d07_2_1],
+    expect: "Every application lists what the documents themselves say (pages, type, signatures) and ownership completeness as not checked: the register records dates, language, readability and names, not the pages.", refs: [REF.d07_3, REF.d07_2_1],
     run() {
       const all = allPrechecks();
       const ok = all.filter(r => r.items.some(i => i.code === "DOCS" && i.category === "NOT_CHECKED") && r.items.some(i => i.code === "OWNERSHIP" && i.category === "NOT_CHECKED"));
@@ -233,18 +278,99 @@ export const TESTS = [
     },
   },
 
+  // ---------------- Document rules (document register) ----------------
+  {
+    group: "Document rules", title: "Expired documents are flagged, and a trade licence needs 30 days left",
+    input: "Every readable document in the register with an expiry date, compared here with the day it was sent; plus test copies of a trade licence with 30 and 29 days left, and a passport expiring on the day it was sent and the day before",
+    expect: "Exactly the documents that fail the rule are flagged; 30 days left passes, 29 fails; a passport valid on the day it was sent passes.", refs: [REF.d07_3, REF.d07_3_p3],
+    run() {
+      if (!DB.documents) return { pass: false, result: "The document register couldn't be read." };
+      const want = new Set(DB.documents.filter(d => d.readable !== "No" && d.expiry_date && d.sent_at && dayNo(d.expiry_date) - dayNo(d.sent_at.slice(0, 10)) < (d.document_code === "TL" ? 30 : 0)).map(d => d.document_id));
+      const got = flaggedDocs(["DOC_EXPIRED"]);
+      const missed = [...want].filter(x => !got.has(x)), extra = [...got].filter(x => !want.has(x));
+      const b = baseApp(), sent = "2025-07-14";
+      const t = (code, exp) => docFlagged(precheck(b, { docs: [docOf(b, code, { expiry_date: exp })] }), "DOC_EXPIRED", `TEST-${code}`);
+      const tl30 = t("TL", addDays(sent, 30)), tl29 = t("TL", addDays(sent, 29)), idSame = t("IDO", sent), idBefore = t("IDO", addDays(sent, -1));
+      const ok = !missed.length && !extra.length && !tl30 && tl29 && !idSame && idBefore;
+      return { pass: ok, result: `${got.size} of ${want.size} documents flagged${missed.length ? `; missed ${missed.slice(0, 5).join(", ")}` : ""}${extra.length ? `; extra ${extra.slice(0, 5).join(", ")}` : ""}. Test copies: licence with 30 days ${tl30 ? "flagged" : "passes"}, 29 days ${tl29 ? "flagged" : "passes"}; passport expiring the day sent ${idSame ? "flagged" : "passes"}, the day before ${idBefore ? "flagged" : "passes"}.` };
+    },
+  },
+  {
+    group: "Document rules", title: "Issue dates are counted back in calendar months from the day sent",
+    input: "Every readable document with an “issued within” limit, compared here with the day it was sent; plus test bank statements issued exactly 2 months before, one day more, and at a month end",
+    expect: "Exactly the documents issued too long ago are flagged (proof of address as a clarification); exactly 2 months passes, one day more fails.", refs: [REF.d07_3, REF.d07_3_p3],
+    run() {
+      if (!DB.documents) return { pass: false, result: "The document register couldn't be read." };
+      const LIMIT = { SHR: 12, RES: 12, ADR: 3, BNK: 2, CGS: 6, AML: 24, FIN: 18, SOF: 6 };   // D07 §3, "Issued within"
+      const want = new Set(DB.documents.filter(d => d.readable !== "No" && LIMIT[d.document_code] && d.issue_date && d.sent_at && d.issue_date < backMonths(d.sent_at.slice(0, 10), LIMIT[d.document_code])).map(d => d.document_id));
+      const got = flaggedDocs(["DOC_TOO_OLD", "DOC_ADDRESS_OLD"]);
+      const missed = [...want].filter(x => !got.has(x)), extra = [...got].filter(x => !want.has(x));
+      const b = baseApp();
+      const t = (sent, iss) => docFlagged(precheck(b, { docs: [docOf(b, "BNK", { sent_at: `${sent} 10:00`, issue_date: iss })] }), "DOC_TOO_OLD", "TEST-BNK");
+      const exact = t("2025-07-14", "2025-05-14"), dayMore = t("2025-07-14", "2025-05-13"), monthEnd = t("2025-04-30", "2025-02-28"), monthEndMore = t("2025-04-30", "2025-02-27");
+      const ok = !missed.length && !extra.length && !exact && dayMore && !monthEnd && monthEndMore;
+      return { pass: ok, result: `${got.size} of ${want.size} documents flagged${missed.length ? `; missed ${missed.slice(0, 5).join(", ")}` : ""}${extra.length ? `; extra ${extra.slice(0, 5).join(", ")}` : ""}. Test copies: issued 14 May for 14 July ${exact ? "flagged" : "passes"}, 13 May ${dayMore ? "flagged" : "passes"}; 28 Feb for 30 Apr ${monthEnd ? "flagged" : "passes"}, 27 Feb ${monthEndMore ? "flagged" : "passes"}.` };
+    },
+  },
+  {
+    group: "Document rules", title: "Readable, in Arabic or English, and in the legal name on the form",
+    input: "Every document recorded as unreadable; plus test copies in German with and without a certified translation, and company and identity documents in another name",
+    expect: "Every unreadable document is flagged; German needs a certified translation; a company document in another name is flagged, while identity documents and the fund manager's licence are not compared with the company name.", refs: [REF.d07_3],
+    run() {
+      if (!DB.documents) return { pass: false, result: "The document register couldn't be read." };
+      const want = new Set(DB.documents.filter(d => d.readable === "No").map(d => d.document_id)), got = flaggedDocs(["DOC_UNREADABLE"]);
+      const same = want.size === got.size && [...want].every(x => got.has(x));
+      const b = baseApp(), one = (code, ch, flag) => docFlagged(precheck(b, { docs: [docOf(b, code, ch)] }), flag, `TEST-${code}`);
+      const de = one("MOA", { language: "German" }, "DOC_LANGUAGE"), deT = one("MOA", { language: "German", certified_translation: "Yes" }, "DOC_LANGUAGE"), arEn = one("MOA", { language: "Arabic and English" }, "DOC_LANGUAGE");
+      const nm = one("MOA", { name_on_document: "Another Trading LLC" }, "DOC_NAME"), idn = one("IDO", { name_on_document: "Test Person", person_name: "Test Person" }, "DOC_NAME"), fml = one("FML", { name_on_document: "Another Fund Manager Ltd" }, "DOC_NAME");
+      const ok = same && de && !deT && !arEn && nm && !idn && !fml;
+      return { pass: ok, result: `${got.size} of ${want.size} unreadable documents flagged. Test copies: German ${de ? "flagged" : "passes"}, German with a certified translation ${deT ? "flagged" : "passes"}, Arabic and English ${arEn ? "flagged" : "passes"}; company document in another name ${nm ? "flagged" : "passes"}, identity document ${idn ? "flagged" : "not compared"}, fund manager's licence ${fml ? "flagged" : "not compared"}.` };
+    },
+  },
+  {
+    group: "Document rules", title: "A required document that wasn't sent is named, with the reason",
+    input: "A test copy of an application's documents with the memorandum and articles taken out, and an application incorporated outside the UAE with no certificate of good standing",
+    expect: "The missing documents are named as missing information for a service officer, each with the rule that requires it.", refs: [REF.d07_3, REF.d07_3_p3],
+    run() {
+      if (!DB.documents) return { pass: false, result: "The document register couldn't be read." };
+      const b = baseApp(), real = DB.docsByApp.get(b.application_id) || [];
+      const miss = (app, docs) => precheck(app, { docs }).items.find(i => i.code === "DOC_MISSING");
+      const before = miss(b, real), noMoa = miss(b, real.filter(d => d.document_code !== "MOA"));
+      const abroad = miss(copyOf(b, { country_incorporated: "Germany" }), real.filter(d => d.document_code !== "CGS"));
+      const moaNamed = !!noMoa && /Memorandum and articles/.test(noMoa.title) && noMoa.owner === "Service officer" && noMoa.category === "MISSING_INFORMATION";
+      const cgsNamed = !!abroad && /Certificate of good standing/.test(abroad.title) && abroad.evidence.some(e => /outside the UAE \(Germany\)/.test(e.value));
+      return { pass: !before && moaNamed && cgsNamed, result: `${b.application_id} as sent: ${before ? "“" + before.title + "”" : "nothing missing"}. Without the memorandum: ${noMoa ? "“" + noMoa.title + "”" : "not flagged"}. Incorporated in Germany: ${abroad ? "“" + abroad.title + "”" : "not flagged"}.` };
+    },
+  },
+  {
+    group: "Document rules", title: "Every document flag names the documents it covers",
+    input: "Every document flag on every application",
+    expect: "Each one lists document IDs that belong to that application in the register, and shows each in its evidence.", refs: [REF.d07_3], source: "CLAUDE.md §7.2 (evidence for each finding)",
+    run() {
+      if (!DB.documents) return { pass: false, result: "The document register couldn't be read." };
+      const items = allPrechecks().flatMap(r => r.items.filter(i => i.docs).map(i => [r.app, i]));
+      const bad = items.filter(([app, i]) => !i.docs.length || i.docs.some(id => !(DB.docsByApp.get(app.application_id) || []).some(d => d.document_id === id) || !i.evidence.some(e => e.label.includes(id))));
+      return { pass: items.length > 0 && !bad.length, result: `${items.length - bad.length} of ${items.length} document flags list their documents correctly.${bad.length ? " Problem: " + bad.slice(0, 3).map(([a, i]) => `${a.application_id} ${i.code}`).join(", ") : ""}` };
+    },
+  },
+
   // ---------------- Only allowed inputs ----------------
   {
     group: "No hindsight", title: "Changing what happened later changes nothing",
-    input: "Test copies of all applications with status, outcome, compliance findings, timestamps, hours and 72-hour results overwritten",
+    input: "Test copies of all applications with status, outcome, compliance findings, timestamps, hours and 72-hour results overwritten; every document's service-officer result, reason, note and replacement link overwritten; the further document requests removed",
     expect: "Every precheck result is identical to the real one.", refs: [], source: "CLAUDE.md §6.3 (precheck inputs)",
     run() {
       const changed = [];
-      for (const r of allPrechecks()) {
-        const junk = {};
-        for (const k of Object.keys(r.app)) if (/^(application_status|further_document_requests|compliance_findings|complete_file_at|agreement_sent_at|agreement_signed_at|account_opened_at|accounts_opened|outcome|outcome_reason|last_action_at|hours_|met_72h_)/.test(k)) junk[k] = "TEST-CHANGED";
-        if (codes(precheck(copyOf(r.app, junk))) !== codes(r)) changed.push(r.app.application_id);
-      }
+      const savedReq = [DB.docRequests, DB.docRequestsByApp];
+      DB.docRequests = []; DB.docRequestsByApp = new Map();
+      try {
+        for (const r of allPrechecks()) {
+          const junk = {};
+          for (const k of Object.keys(r.app)) if (/^(application_status|further_document_requests|compliance_findings|complete_file_at|agreement_sent_at|agreement_signed_at|account_opened_at|accounts_opened|outcome|outcome_reason|last_action_at|hours_|met_72h_)/.test(k)) junk[k] = "TEST-CHANGED";
+          const docs = (DB.docsByApp?.get(r.app.application_id) || []).map(d => ({ ...d, check_result: "TEST-CHANGED", reason_not_accepted: "TEST-CHANGED", officer_note: "TEST-CHANGED", replaces_document_id: "TEST-CHANGED" }));
+          if (codes(precheck(copyOf(r.app, junk), docs.length ? { docs } : {})) !== codes(r)) changed.push(r.app.application_id);
+        }
+      } finally { [DB.docRequests, DB.docRequestsByApp] = savedReq; }
       return { pass: !changed.length, result: `${allPrechecks().length - changed.length} of ${allPrechecks().length} results identical.${changed.length ? " Changed: " + changed.slice(0, 5).join(", ") : ""}` };
     },
   },
@@ -361,13 +487,14 @@ export const TESTS = [
   },
   {
     group: "Only from the files", title: "Records join on exact IDs",
-    input: "applications.csv → applicants.csv on applicant_id; compliance_findings.csv on application_id and applicant_id; preapplication_forms.csv one row per applicant",
-    expect: "No unmatched IDs and no duplicate pre-forms.", refs: [], source: "CLAUDE.md §6.2",
+    input: "applications.csv → applicants.csv on applicant_id; compliance_findings.csv and document_register.csv on application_id and applicant_id; document_requests.csv on both IDs and document_id; preapplication_forms.csv one row per applicant",
+    expect: "No unmatched IDs, no duplicate document IDs and no duplicate pre-forms.", refs: [], source: "CLAUDE.md §6.2",
     run() {
       const noApplicant = DB.applications.filter(a => !DB.applicants.has(a.applicant_id)).length;
       const preCount = DB.counts.P01, preUnique = DB.preforms.size;
-      const ok = !noApplicant && !DB.findingJoinErrors.length && preCount === preUnique;
-      return { pass: ok, result: `${noApplicant} applications without an applicant; ${DB.findingJoinErrors.length} findings that don't join on both IDs; ${fmt(preCount)} pre-form rows for ${fmt(preUnique)} applicants.` };
+      const docsRead = !!DB.documents && !!DB.docRequests;
+      const ok = docsRead && !noApplicant && !DB.findingJoinErrors.length && !DB.docJoinErrors.length && !DB.docDuplicates.length && !DB.docRequestJoinErrors.length && preCount === preUnique;
+      return { pass: ok, result: `${noApplicant} applications without an applicant; ${DB.findingJoinErrors.length} findings that don't join on both IDs; ${docsRead ? `${DB.docJoinErrors.length} of ${fmt(DB.documents.length)} documents and ${DB.docRequestJoinErrors.length} of ${fmt(DB.docRequests.length)} document requests that don't join; ${DB.docDuplicates.length} duplicate document IDs` : "the document files couldn't be read"}; ${fmt(preCount)} pre-form rows for ${fmt(preUnique)} applicants.` };
     },
   },
 
@@ -726,8 +853,8 @@ export const RELATED = {
   "Client payments account with no license": { checks: "Client payments account without a licence", test: i => i.code === "CLIENT_PAY_NO_LICENCE" },
   "Country not on the form": { checks: "Country differs between pre-form and application; country in the description but not declared; Group D or unlisted country",
     test: i => ["DESC_COUNTRY", "CONN_GROUP_D", "CONN_UNLISTED", "Q53_LINK"].includes(i.code) || (i.code === "PREFORM_DIFF" && /^(Countries outside the UAE|Owner countries)/.test(i.title)) },
-  "Legal name differs from the trade license": { checks: "Legal name differs between pre-form and application (the trade licence itself is not in the files)",
-    test: i => i.code === "PREFORM_DIFF" && /^Legal name/.test(i.title) },
+  "Legal name differs from the trade license": { checks: "Legal name differs between pre-form and application; the name on the trade licence (document register) differs from the pre-form or the application",
+    test: i => ["DOC_NAME_PREFORM", "DOC_NAME"].includes(i.code) || (i.code === "PREFORM_DIFF" && /^Legal name/.test(i.title)) },
   "Sector contradicted by the business description": { checks: "Sectors or business description differ between pre-form and application; sector with no industry mapping",
     test: i => i.code === "SECTOR_UNKNOWN" || (i.code === "PREFORM_DIFF" && /^(Sectors|Business description)/.test(i.title)) },
 };
@@ -757,14 +884,66 @@ export function catchRate() {
   };
 }
 
+// Retrospective comparison with the further document requests (H06). Like the findings, the precheck never reads them.
+// A request counts as caught only when the precheck flags that same document with a related check.
+export const DOC_RELATED = {
+  "Expired": { checks: "Expired, or a trade licence with fewer than 30 days left, on the day sent", codes: ["DOC_EXPIRED"] },
+  "Issued too long ago": { checks: "Issued before the policy's limit (proof of address as a clarification: the register doesn't say if it's a utility bill)", codes: ["DOC_TOO_OLD", "DOC_ADDRESS_OLD"] },
+  "Unreadable": { checks: "Recorded as unreadable", codes: ["DOC_UNREADABLE"] },
+  "Name does not match the form": { checks: "Name on the document differs from the legal name", codes: ["DOC_NAME", "DOC_NAME_PREFORM"] },
+  "Wrong document": { checks: "None: the register doesn't show what a document contains", codes: [] },
+  "Pages missing": { checks: "None: the register doesn't record how many pages were sent", codes: [] },
+};
+export function docCatchRate() {
+  if (!DB.documents || !DB.docRequests) return null;
+  const all = allPrechecks(), byId = new Map(all.map(r => [r.app.application_id, r]));
+  const rows = new Map();
+  for (const q of DB.docRequests) {
+    const rel = DOC_RELATED[q.reason] || { checks: "No related check defined", codes: [] };
+    const t = rows.get(q.reason) || { reason: q.reason, requests: 0, related: 0, checks: rel.checks };
+    t.requests++;
+    if (byId.get(q.application_id)?.items.some(i => rel.codes.includes(i.code) && (i.docs || []).includes(q.document_id))) t.related++;
+    rows.set(q.reason, t);
+  }
+  const docItems = all.flatMap(r => r.items.filter(i => i.docs && ["fix", "approver"].includes(CATEGORY[i.category].lane)).map(i => [r.app, i]));
+  const flagged = new Map();   // document_id -> codes
+  for (const [, i] of docItems) for (const id of i.docs) flagged.set(id, [...(flagged.get(id) || []), i.code]);
+  const accepted = DB.documents.filter(d => flagged.has(d.document_id) && d.check_result === "Accepted");
+  const acceptedApps = new Set(accepted.map(d => d.application_id));
+  const legalFinding = [...acceptedApps].filter(id => (DB.findingsByApp.get(id) || []).some(f => f.finding_type === "Legal name differs from the trade license")).length;
+  const appCount = code => all.filter(r => r.items.some(i => i.code === code)).length;
+  const list = [...rows.values()].sort((a, b) => b.requests - a.requests);
+  return {
+    rows: list, requests: DB.docRequests.length, apps: DB.docRequestsByApp.size, related: list.reduce((s, t) => s + t.related, 0),
+    documents: DB.documents.length, flaggedDocs: flagged.size, accepted: accepted.length, acceptedApps: acceptedApps.size, legalFinding,
+    acceptedCodes: [...new Set(accepted.flatMap(d => flagged.get(d.document_id)))],
+    missingApps: appCount("DOC_MISSING"), fundApps: appCount("DOC_FUND_SET"),
+  };
+}
+const DOC_WORDS = { DOC_NAME_PREFORM: "name differs from the pre-form", DOC_NAME: "name differs from the application", DOC_EXPIRED: "expired", DOC_TOO_OLD: "issued too long ago",
+  DOC_ADDRESS_OLD: "too old if a utility bill", DOC_UNREADABLE: "unreadable", DOC_LANGUAGE: "no certified translation", DOC_ISSUE_BLANK: "issue date blank", DOC_TYPE_UNKNOWN: "type not in the policy" };
+export function docCatchCard() {
+  const c = docCatchRate();
+  if (!c) return `<div class="card"><div class="card-title">Document checks against the further document requests</div><p>${esc(DB.documents ? "" : "Reference unavailable: I couldn't access document_register.csv. ")}${esc(DB.docRequests ? "" : "Reference unavailable: I couldn't access document_requests.csv.")}</p></div>`;
+  return `<div class="card"><div class="card-title">Document checks against the further document requests — retrospective</div>
+    <p class="ev-warn"><b>Read this first.</b> These checks were written after seeing these requests, so this figure is not an independent accuracy rate (Nabat design rule, CLAUDE.md §7.4). The precheck never reads the requests file or the service officer's result, reason, note or replacement columns in the register (see the tests).</p>
+    <p>Service officers asked again for <b>${fmt(c.requests)}</b> documents on <b>${fmt(c.apps)}</b> applications. For <b>${fmt(c.related)}</b> of them (${pct(c.related, c.requests)}), the precheck flags that same document with the related check. The rest are reasons the register can't show.</p>
+    <table class="t small"><thead><tr><th>Reason (historical)</th><th class="num">Requests</th><th class="num">Same document flagged</th><th>Checks counted as related</th></tr></thead><tbody>
+    ${c.rows.map(t => `<tr><td>${esc(t.reason)}</td><td class="num">${t.requests}</td><td class="num">${t.related} (${pct(t.related, t.requests)})</td><td class="small">${esc(t.checks)}</td></tr>`).join("")}</tbody></table>
+    <p>The other way round: of the <b>${fmt(c.flaggedDocs)}</b> documents the precheck flags, the service officer accepted <b>${fmt(c.accepted)}</b>${c.accepted ? ` (flagged as: ${esc(c.acceptedCodes.map(k => DOC_WORDS[k] || k).join("; "))}), on ${c.acceptedApps} applications; on <b>${c.legalFinding}</b> of those applications, Compliance later recorded “Legal name differs from the trade license”` : ""}.
+    Flags about the application rather than one document: required documents not in the register on <b>${c.missingApps}</b> applications, and an unclear fund document set on <b>${c.fundApps}</b>.</p>
+    ${R.references([R.fileLink("H06", "reason, document_id"), R.fileLink("H05", "readable, sent_at, issue_date, expiry_date, language, certified_translation, name_on_document"), R.refLink(REF.d07_3)])}</div>`;
+}
+
 // The whole page. The local app and the Lovable app both call this with the element to fill.
 export function renderEvidence(el) {
-  const cr = catchRate();
+  const cr = catchRate(), dc = docCatchRate();
   el.innerHTML = `<h1>Tests and evidence</h1>
     <p class="lead">Checks that run live against the files each time this page opens: what Nabat flags, what it refuses to do, and what it can't check. Nothing here changes a file or a review.</p>
     <div class="kpis">
       <div class="kpi"><div class="kpi-n" data-ev="score">…</div><div>Tests passing</div><div class="small muted" data-ev="note">Running ${TESTS.length} tests</div></div>
       <div class="kpi kpi-approver"><div class="kpi-n">${cr.related} / ${cr.findings}</div><div>Compliance findings with a related flag</div><div class="small muted">Retrospective: see the warning below</div></div>
+      ${dc ? `<div class="kpi kpi-fix"><div class="kpi-n">${dc.related} / ${dc.requests}</div><div>Further document requests: same document flagged</div><div class="small muted">Retrospective: see the warning below</div></div>` : ""}
       <div class="kpi"><div class="kpi-n">0</div><div>Facts that come from an AI model</div><div class="small muted">Rule-based; same input, same answer. Gemini (optional) only rewords facts, and Nabat checks it</div></div>
     </div>
     <div class="ev-actions"><button type="button" class="btn" data-ev="rerun">Run the tests again</button>
@@ -777,7 +956,8 @@ export function renderEvidence(el) {
       <table class="t small"><thead><tr><th>Finding type (historical)</th><th class="num">Findings</th><th class="num">Related flag raised</th><th>Checks counted as related</th></tr></thead><tbody>
       ${cr.rows.map(t => `<tr><td>${esc(t.type)}</td><td class="num">${t.findings}</td><td class="num">${t.related} (${pct(t.related, t.findings)})</td><td class="small">${esc(t.checks)}</td></tr>`).join("")}</tbody></table>
       <p>The other way round: of the <b>${cr.noFinding}</b> sent applications with no recorded finding, the precheck flags <b>${cr.extra}</b>. Of those, <b>${cr.extraApprover}</b> are only routed to an approver (for example, a higher-risk industry or a Kuwait-incorporated business), which the policy asks for whether or not anything is wrong. The rest are recorded differences or gaps for staff to confirm.</p>
-      ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02"), R.fileLink("P01")])}</div>`;
+      ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02"), R.fileLink("P01")])}</div>
+    ${docCatchCard()}`;
   const q = k => el.querySelector(`[data-ev="${k}"]`);
   q("rerun").addEventListener("click", run);
   run();

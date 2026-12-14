@@ -1,7 +1,8 @@
 // Rule-based precheck. Deterministic: the same inputs always give the same result.
 // Reads ONLY the precheck input fields (CLAUDE.md §6.3). Never reads status, outcomes,
-// H01 policy labels, compliance findings (H03) or applicant attributes (H04).
-import { DB } from "./data.js";
+// H01 policy labels, compliance findings (H03), applicant attributes (H04), the service officer's
+// results in the document register (H05) or the further document requests (H06).
+import { DB, FILES } from "./data.js";
 import { splitList, splitSemi, num, aed, fmtNum, parseRange, inRange, normAccounts, sameText, sameSet } from "./util.js";
 
 // Policy locations, verified against the PDF text (website/data/policy_pages.json).
@@ -12,6 +13,7 @@ export const REF = {
   d07_2_4: { doc: "D07", label: "Eligibility policy §2.4", page: 2 },
   d07_3: { doc: "D07", label: "Eligibility policy §3 (documents)", page: 2 },
   d07_3_sof: { doc: "D07", label: "Eligibility policy §3 (source of funds statement)", page: 3 },
+  d07_3_p3: { doc: "D07", label: "Eligibility policy §3 (document table, continued)", page: 3 },
   d07_5: { doc: "D07", label: "Eligibility policy §5", page: 4 },
   d07_7: { doc: "D07", label: "Eligibility policy §7", page: 4 },
   d07_appA: { doc: "D07", label: "Eligibility policy Appendix A", page: 5 },
@@ -103,11 +105,16 @@ export function profileFor(app) {
 
 const ev = (p, key, value) => ({ label: `${p.srcLabel} · ${p.col[key] || key}`, value });
 
-export function precheck(app) {
+// opts.docs replaces the application's documents (used by the tests).
+export function precheck(app, opts = {}) {
   const p = profileFor(app);
   const out = { app, profile: p, items: [] };
-  const add = (category, code, title, evidence, refs, next, owner) =>
-    out.items.push({ category, code, title, evidence, refs: refs.map(r => REF[r]), next, owner });
+  const add = (category, code, title, evidence, refs, next, owner, docs) => {
+    const item = { category, code, title, evidence, refs: refs.map(r => REF[r]), next, owner };
+    if (docs) item.docs = docs;
+    out.items.push(item);
+    return item;
+  };
 
   if (!p) {
     add("NOT_CHECKED", "NO_DATA", "No declared answers to check yet", [{ label: "applications.csv · accounts_applied_for", value: "blank" }, { label: "preapplication_forms.csv · q2_4_country_incorporated / q4_1_account_wanted", value: "blank" }], ["data"], "Nothing to check until the applicant fills in the form or sends the application.", "Relationship manager");
@@ -169,15 +176,28 @@ export function precheck(app) {
   if (licensed && (!p.regulator || !p.licenceNo)) add("MISSING_INFORMATION", "LICENCE_DETAILS_BLANK", "A financial licence is declared but the regulator or licence number is blank", [ev(p, "regulator", p.regulator || "blank"), ev(p, "licenceNo", p.licenceNo || "blank")], ["d07_2_4", "d07_5"], "Ask the applicant for the regulator and licence number.", "Relationship manager");
   if (licensed && p.regulator && !UAE_REGULATORS.includes(p.regulator)) add("CLARIFICATION_NEEDED", "REGULATOR_NOT_UAE", `Regulator "${p.regulator}" is not one of the five UAE regulators named in the policy`, [ev(p, "regulator", p.regulator)], ["d07_2_4"], "Confirm it is the financial regulator of a Group A country; the app cannot verify this.", "Compliance officer");
   if (has("Client payments account") && !licensed) add("INCONSISTENCY", "CLIENT_PAY_NO_LICENCE", "Client payments account requested, but no financial licence is declared", [ev(p, "accounts", p.accounts.join("; ")), ev(p, "licence", p.licence || "blank")], ["d07_2_4", "d01_3_2", "d07_5"], "Clarify with the applicant; only a licensed financial firm can hold this account.", "Relationship manager");
-  if (has("Client payments account") && p.pre?.q4_4_convert_currencies === "Yes") add("CLARIFICATION_NEEDED", "CLIENT_PAY_FX", "Client payments account requested and pre-form Q4.4 says the business will convert currencies", [{ label: "preapplication_forms.csv · q4_4_convert_currencies", value: "Yes" }, ev(p, "accounts", p.accounts.join("; "))], ["d01_3_6"], "Explain that exchange is not available on this account; conversion needs a Business or Treasury account.", "Relationship manager");
+  // D01 §3.6: no exchange on a Client payments account; "a firm that converts currencies uses a Business account or a Treasury account".
+  if (has("Client payments account") && !has("Business account") && !has("Treasury account") && p.pre?.q4_4_convert_currencies === "Yes") add("CLARIFICATION_NEEDED", "CLIENT_PAY_FX", "Pre-form Q4.4 says the business will convert currencies, but only a Client payments account is requested", [{ label: "preapplication_forms.csv · q4_4_convert_currencies", value: "Yes" }, ev(p, "accounts", p.accounts.join("; "))], ["d01_3_6"], "Explain that exchange is not available on this account; conversion needs a Business or Treasury account.", "Relationship manager");
   if (has("Treasury account")) {
     if (!has("Business account") && !has("Client payments account") && p.businessType !== "Investment fund or asset manager")
       add("INCONSISTENCY", "TREASURY_ALONE", "Treasury account requested on its own (only an investment fund may hold it alone)", [ev(p, "accounts", p.accounts.join("; ")), ev(p, "businessType", p.businessType)], ["d01_2_2", "d07_2_4"], "Confirm the account combination with the applicant.", "Relationship manager");
     if (!licensed) {
-      const over = side => side.exact != null ? side.exact > TREASURY_LIMIT : side.range && !side.range.bad ? side.range.lo >= TREASURY_LIMIT : null;
+      // true = over AED 2,000,000; false = not over; null = unknown (blank, or a range on both sides of the limit)
+      const overRange = r => !r || r.bad ? null : (r.open ? r.lo >= TREASURY_LIMIT : r.lo > TREASURY_LIMIT) ? true : (!r.open && r.hi <= TREASURY_LIMIT) ? false : null;
+      const over = side => side.exact != null ? side.exact > TREASURY_LIMIT : overRange(side.range);
       const r = over(p.recv), s = over(p.sent);
       const show = side => side.exact != null ? aed(side.exact) : side.range?.text || "blank";
-      if (r === false && s === false) add("INCONSISTENCY", "TREASURY_NOT_ELIGIBLE", "Treasury account requested: no licence, and neither monthly receipts nor payments are over AED 2,000,000", [ev(p, "licence", p.licence || "blank"), ev(p, "recv", show(p.recv)), ev(p, "sent", show(p.sent))], ["d07_2_4", "d01_2_2"], "Confirm volumes with the applicant; the relationship manager adjusts the account combination.", "Relationship manager");
+      // D07 §2.4 measures the limit with form questions 7.4 and 8.4. When the application's exact figures and
+      // those answers disagree about the limit, report both and let a person confirm.
+      const f = p.src === "H02" && p.pre ? [overRange(parseRange(p.pre.q7_4_value_received_per_month_aed)), overRange(parseRange(p.pre.q8_4_value_sent_per_month_aed))] : null;
+      const appYes = r === true || s === true, appNo = r === false && s === false;
+      const formYes = !!f && f.some(x => x === true), formNo = !!f && f.every(x => x === false);
+      if ((appNo && formYes) || (appYes && formNo)) add("CLARIFICATION_NEEDED", "TREASURY_SOURCES_DIFFER", "Treasury account requested without a licence: the application and the pre-form disagree about the AED 2,000,000 limit", [
+        ev(p, "licence", p.licence || "blank"), ev(p, "recv", show(p.recv)), ev(p, "sent", show(p.sent)),
+        { label: "preapplication_forms.csv · q7_4_value_received_per_month_aed", value: p.pre.q7_4_value_received_per_month_aed || "blank" },
+        { label: "preapplication_forms.csv · q8_4_value_sent_per_month_aed", value: p.pre.q8_4_value_sent_per_month_aed || "blank" },
+      ], ["d07_2_4", "d01_2_2"], "Confirm the expected monthly volumes with the applicant; the policy measures the limit with form questions 7.4 and 8.4. The relationship manager adjusts the account combination if needed.", "Relationship manager");
+      else if (appNo) add("INCONSISTENCY", "TREASURY_NOT_ELIGIBLE", "Treasury account requested: no licence, and neither monthly receipts nor payments are over AED 2,000,000", [ev(p, "licence", p.licence || "blank"), ev(p, "recv", show(p.recv)), ev(p, "sent", show(p.sent))], ["d07_2_4", "d01_2_2"], "Confirm volumes with the applicant; the relationship manager adjusts the account combination.", "Relationship manager");
       else if (r == null && s == null) add("MISSING_INFORMATION", "TREASURY_NO_VOLUME", "Treasury account requested without a licence, and monthly volumes are blank", [ev(p, "recv", "blank"), ev(p, "sent", "blank")], ["d07_2_4"], "Ask the applicant for expected monthly receipts and payments.", "Relationship manager");
     }
   }
@@ -205,13 +225,143 @@ export function precheck(app) {
     if (!declared.has(name.toLowerCase())) add("CLARIFICATION_NEEDED", "DESC_COUNTRY", `The business description mentions ${name}, which is not among the declared countries`, [{ label: `${p.srcLabel} · ${p.src === "H02" ? "business_description" : "q2_8_business_description"}`, value: sentenceWith(desc, name) }], ["d07_2_2"], "Ask the applicant about the connection to this country and record it.", "Relationship manager");
   }
 
-  // D. Never checkable from these files
-  add("NOT_CHECKED", "DOCS", "Documents: readability, validity, issue dates and the legal name on the trade licence", [{ label: "applications.csv · documents_sent_first_time", value: app.documents_sent_first_time || "blank" }], ["d07_3"], "A service officer checks each document (only a count is in the data).", "Service officer");
+  // D. Documents in the register (D07 §3)
+  const docs = opts.docs || DB.docsByApp?.get(app.application_id) || [];
+  if (!DB.documents && !opts.docs)
+    add("NOT_CHECKED", "DOCS", "Documents: the document register couldn't be read, so no document rule was checked", [{ label: "document_register.csv", value: FILES.H05?.problem || "not loaded" }], ["d07_3"], "A service officer checks each document.", "Service officer");
+  else if (!docs.length)
+    add("NOT_CHECKED", "DOCS", "Documents: none in the register for this application", [{ label: "document_register.csv · application_id", value: `${app.application_id || "no application"}: 0 documents` }, { label: "applications.csv · documents_sent_first_time", value: app.documents_sent_first_time || "blank" }], ["d07_3"], p?.src === "H02" ? "Ask a service officer to check where the documents are recorded." : "Nothing to check until the application and its documents are sent.", "Service officer");
+  else {
+    documentChecks(app, p, docs, out, add);
+    add("NOT_CHECKED", "DOCS", "Documents: complete pages, the right document type, signatures, amendments, and what each document says", [{ label: "document_register.csv · application_id", value: `${app.application_id}: ${docs.length} documents` }], ["d07_3"], "The register records dates, language, readability and the name on each document, not its pages. A service officer checks the documents themselves.", "Service officer");
+    add("NOT_CHECKED", "DOCS_BANK", "Whether bank statements are required (only for a business that holds a bank account)", [{ label: "document_register.csv · document_code BNK", value: docs.some(d => d.document_code === "BNK") ? "sent" : "not sent" }], ["d07_3_p3"], "Neither form asks whether the business holds a bank account; a service officer confirms.", "Service officer");
+  }
+
+  // E. Never checkable from these files
   add("NOT_CHECKED", "OWNERSHIP", "Ownership completeness (who owns or controls 25% or more)", [{ label: "applications.csv · owners_25pct_or_more", value: app.owners_25pct_or_more || "blank" }], ["d07_2_1"], "A service officer checks the ownership chart and IDs (only a count is in the data).", "Service officer");
   if ((p.pre?.form_version || DB.applicants.get(app.applicant_id)?.form_version) === "V3")
     add("NOT_CHECKED", "V3", "Form Version 3 did not ask Q4.5, Q6.2, Q7.6 or Q8.6 (answers not collected, not \"No\")", [{ label: "preapplication_forms.csv · form_version", value: "V3" }], ["d08_v3"], "Ask for these answers only if they matter for the offer.", "Relationship manager");
 
   return finish(out);
+}
+
+// ---------- Documents (D07 §3, document table on pp. 2–3) ----------
+// months: "Issued within", counted back from the day the document is sent.
+// minDaysLeft: days it must still be valid on the day it is sent ("Not expired" = 0; trade licence = 30).
+// person: identity document (the name is a person's, not compared). otherName: issued in another firm's name.
+export const DOC_RULES = {
+  TL: { short: "Trade licence", ref: "d07_3", minDaysLeft: 30 },
+  MOA: { short: "Memorandum and articles", ref: "d07_3" },
+  SHR: { short: "Shareholder register", ref: "d07_3", months: 12 },
+  RES: { short: "Board resolution or power of attorney", ref: "d07_3", months: 12 },
+  ADR: { short: "Proof of business address", ref: "d07_3", months: 3, utilityOnly: true },
+  BNK: { short: "Bank statements", ref: "d07_3_p3", months: 2 },
+  IDO: { short: "Owner's passport or Emirates ID", ref: "d07_3_p3", person: true },
+  IDS: { short: "Account operator's passport or Emirates ID", ref: "d07_3_p3", person: true },
+  CGS: { short: "Certificate of good standing", ref: "d07_3_p3", months: 6 },
+  LIC: { short: "Licence from the financial regulator", ref: "d07_3_p3" },
+  AML: { short: "Anti-money laundering policy", ref: "d07_3_p3", months: 24 },
+  FIN: { short: "Audited financial statements", ref: "d07_3_p3", months: 18 },
+  FOD: { short: "Offering document of the fund", ref: "d07_3_p3" },
+  FML: { short: "Licence of the fund manager", ref: "d07_3_p3", otherName: true },
+  SOF: { short: "Source-of-funds statement", ref: "d07_3_sof", months: 6 },
+};
+const HIGHER_RISK_CODES = ["SECTOR_HIGHER_RISK", "LICENSED_FIRM_HIGHER_RISK", "FUND_HIGHER_RISK"];
+const day = v => (/^\d{4}-\d{2}-\d{2}/.test(String(v || "")) ? String(v).slice(0, 10) : null);
+const utc = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const daysFrom = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
+// The same day n calendar months earlier (the last day of that month when it is shorter).
+export function monthsBefore(d, n) {
+  let y = +d.slice(0, 4), m = +d.slice(5, 7) - n;
+  while (m <= 0) { m += 12; y--; }
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(+d.slice(8, 10), last)).padStart(2, "0")}`;
+}
+const docLabel = d => `${d.document_id} · ${DOC_RULES[d.document_code]?.short || d.document_type || d.document_code}`;
+
+function documentChecks(app, p, docs, out, add) {
+  const legal = app.legal_name || p?.pre?.q2_1_legal_name || "";
+  const L = { unreadable: [], expired: [], old: [], address: [], noIssue: [], language: [], name: [], unknown: [] };
+  for (const d of docs) {
+    const R = DOC_RULES[d.document_code];
+    if (!R) { L.unknown.push(d); continue; }
+    if (d.readable === "No") { L.unreadable.push(d); continue; }   // dates and names can't be read either
+    const sent = day(d.sent_at);
+    const exp = day(d.expiry_date);
+    if (sent && exp) {
+      const left = daysFrom(sent, exp), need = R.minDaysLeft || 0;
+      if (left < need) L.expired.push([d, left, need]);
+    }
+    if (sent && R.months) {
+      const iss = day(d.issue_date), from = monthsBefore(sent, R.months);
+      if (!iss) L.noIssue.push(d);
+      else if (iss < from) (R.utilityOnly ? L.address : L.old).push([d, from]);
+    }
+    if (d.language && !/\b(arabic|english)\b/i.test(d.language) && d.certified_translation !== "Yes") L.language.push(d);
+    if (!R.person && !R.otherName && d.name_on_document && legal && !sameText(d.name_on_document, legal)) L.name.push(d);
+  }
+  const ids = list => list.map(x => (Array.isArray(x) ? x[0] : x).document_id);
+  const refsOf = (list, base = []) => [...new Set([...base, ...list.map(x => DOC_RULES[(Array.isArray(x) ? x[0] : x).document_code]?.ref || "d07_3")])];
+  const n = (k, w) => `${k} document${k === 1 ? "" : "s"}${w ? " " + w : ""}`;
+  const S = "Service officer";
+  const confirm = "Service officer to confirm on the document; if confirmed, the applicant is asked for a replacement with the reason (D07 §3).";
+
+  if (L.unreadable.length) add("INCONSISTENCY", "DOC_UNREADABLE", `${n(L.unreadable.length)} recorded as unreadable`,
+    L.unreadable.map(d => ({ label: `document_register.csv · ${docLabel(d)} · readable`, value: `No (sent ${day(d.sent_at) || "date blank"})` })),
+    refsOf(L.unreadable, ["d07_3"]), confirm, S, ids(L.unreadable));
+  if (L.expired.length) add("INCONSISTENCY", "DOC_EXPIRED", `${n(L.expired.length)} expired, or too close to expiry, on the day sent`,
+    L.expired.map(([d, left, need]) => ({ label: `document_register.csv · ${docLabel(d)} · expiry_date / sent_at`,
+      value: `${day(d.expiry_date)} / ${day(d.sent_at)}: ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} before it was sent` : `${left} day${left === 1 ? "" : "s"} left; at least ${need} needed`}` })),
+    refsOf(L.expired, ["d07_3"]), confirm, S, ids(L.expired));
+  if (L.old.length) add("INCONSISTENCY", "DOC_TOO_OLD", `${n(L.old.length)} issued longer ago than the policy allows`,
+    L.old.map(([d, from]) => ({ label: `document_register.csv · ${docLabel(d)} · issue_date / sent_at`,
+      value: `${day(d.issue_date)} / ${day(d.sent_at)}: must be issued within ${DOC_RULES[d.document_code].months} months, so on or after ${from}` })),
+    refsOf(L.old, ["d07_3"]), confirm, S, ids(L.old));
+  if (L.address.length) add("CLARIFICATION_NEEDED", "DOC_ADDRESS_OLD", "Proof of business address issued more than 3 months before it was sent",
+    L.address.map(([d, from]) => ({ label: `document_register.csv · ${docLabel(d)} · issue_date / sent_at`, value: `${day(d.issue_date)} / ${day(d.sent_at)}: a utility bill must be issued on or after ${from}` })),
+    ["d07_3"], "Service officer to check which document it is: a utility bill must be issued within 3 months; a tenancy contract must be in force. The register doesn't say which.", S, ids(L.address));
+  if (L.noIssue.length) add("CLARIFICATION_NEEDED", "DOC_ISSUE_BLANK", `${n(L.noIssue.length)} with no issue date recorded, although the policy limits how old it can be`,
+    L.noIssue.map(d => ({ label: `document_register.csv · ${docLabel(d)} · issue_date`, value: "blank" })),
+    refsOf(L.noIssue, ["d07_3"]), "Service officer to read the issue date on the document.", S, ids(L.noIssue));
+  if (L.language.length) add("INCONSISTENCY", "DOC_LANGUAGE", `${n(L.language.length)} not in Arabic or English, with no certified translation`,
+    L.language.map(d => ({ label: `document_register.csv · ${docLabel(d)} · language / certified_translation`, value: `${d.language} / ${d.certified_translation || "blank"}` })),
+    refsOf(L.language, ["d07_3"]), "Service officer to confirm; if confirmed, the applicant is asked for a certified translation (D07 §3).", S, ids(L.language));
+  if (L.name.length) add("INCONSISTENCY", "DOC_NAME", `Name on ${n(L.name.length)} differs from the legal name on the application`,
+    [{ label: "applications.csv · legal_name", value: legal }, ...L.name.map(d => ({ label: `document_register.csv · ${docLabel(d)} · name_on_document`, value: d.name_on_document }))],
+    refsOf(L.name, ["d07_3"]), "Service officer to compare the document with the form; the business name on each document must match the legal name on the form (D07 §3).", S, ids(L.name));
+  if (L.unknown.length) add("CLARIFICATION_NEEDED", "DOC_TYPE_UNKNOWN", `${n(L.unknown.length)} of a type that isn't in the policy's document table`,
+    L.unknown.map(d => ({ label: `document_register.csv · ${d.document_id} · document_code / document_type`, value: `${d.document_code || "blank"} / ${d.document_type || "blank"}` })),
+    ["d07_3"], "Service officer to confirm what the document is.", S, ids(L.unknown));
+
+  // The trade licence against the legal name the applicant first gave (pre-form Q2.1)
+  const q21 = p?.pre?.q2_1_legal_name;
+  const tl = docs.filter(d => d.document_code === "TL" && d.readable !== "No" && d.name_on_document && q21 && !sameText(d.name_on_document, q21));
+  if (tl.length) add("INCONSISTENCY", "DOC_NAME_PREFORM", "Legal name on the pre-form differs from the name on the trade licence",
+    [{ label: "preapplication_forms.csv · q2_1_legal_name", value: q21 }, ...tl.map(d => ({ label: `document_register.csv · ${docLabel(d)} · name_on_document`, value: d.name_on_document })), ...(app.legal_name ? [{ label: "applications.csv · legal_name", value: app.legal_name }] : [])],
+    ["d07_3"], "Confirm the legal name with the applicant: the name on the form must match the trade licence (a recorded difference, not proof of an error).", "Relationship manager", ids(tl));
+
+  // Documents the policy requires for this business that are not in the register
+  const codes = new Set(docs.map(d => d.document_code));
+  const need = [];   // [code, why]
+  for (const c of ["TL", "MOA", "SHR", "RES", "ADR"]) need.push([c, "every applicant"]);
+  if (p?.country && p.country !== "United Arab Emirates") need.push(["CGS", `incorporated outside the UAE (${p.country})`]);
+  if (p?.businessType === "Licensed payment or financial firm") for (const c of ["LIC", "AML", "FIN"]) need.push([c, "licensed financial firm"]);
+  if (p?.businessType === "Investment fund or asset manager") need.push(["FIN", "investment fund"]);
+  if (out.items.some(i => HIGHER_RISK_CODES.includes(i.code))) need.push(["SOF", "higher-risk industry (flagged above)"]);
+  const missing = need.filter(([c]) => !codes.has(c));
+  if (missing.length) add("MISSING_INFORMATION", "DOC_MISSING", `Required document${missing.length === 1 ? "" : "s"} not in the register: ${missing.map(([c]) => DOC_RULES[c].short).join(", ")}`,
+    missing.map(([c, why]) => ({ label: `document_register.csv · document_code ${c}`, value: `not sent; required for ${why}` })),
+    [...new Set(missing.map(([c]) => DOC_RULES[c].ref))], "Service officer to confirm the document is missing and, if so, ask the applicant for it.", S);
+  if (p?.businessType === "Investment fund or asset manager" && !(codes.has("FOD") && codes.has("FML")) && !(codes.has("LIC") && codes.has("AML")))
+    add("CLARIFICATION_NEEDED", "DOC_FUND_SET", "Investment fund or asset manager: neither the fund documents nor the licensed-firm documents are complete",
+      [ev(p, "businessType", p.businessType), ev(p, "licence", p.licence || "blank"),
+        { label: "document_register.csv · document_code", value: `sent: ${["FOD", "FML", "LIC", "AML"].filter(c => codes.has(c)).join(", ") || "none of FOD, FML, LIC, AML"}` }],
+      ["d07_3_p3"], "Confirm whether the policy treats this business as an investment fund (offering document and fund manager's licence) or a licensed financial firm (regulator licence and AML policy), then ask for what is missing.", "Compliance officer");
+  const owners = num(app.owners_25pct_or_more);
+  const idPeople = new Set(docs.filter(d => d.document_code === "IDO").map(d => String(d.person_name || d.document_id).trim().toLowerCase())).size;
+  if (owners != null && idPeople < owners) add("MISSING_INFORMATION", "DOC_OWNER_IDS", `Identity documents for ${idPeople} owner${idPeople === 1 ? "" : "s"}, but ${owners} declared with 25% or more`,
+    [{ label: "applications.csv · owners_25pct_or_more", value: String(owners) }, { label: "document_register.csv · document_code IDO", value: `${idPeople} people` }],
+    ["d07_3_p3", "d07_2_1"], "Service officer to ask for the missing passport or Emirates ID.", S);
 }
 
 function comparePreform(app, pre, add) {
@@ -290,7 +440,7 @@ function finish(out) {
 
 let cache = null;
 export function allPrechecks() {
-  if (!cache) cache = DB.applications.map(precheck);
+  if (!cache) cache = DB.applications.map(a => precheck(a));
   return cache;
 }
 export const precheckById = id => allPrechecks().find(r => r.app.application_id === id);

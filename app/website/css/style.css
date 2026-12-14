@@ -264,6 +264,8 @@ table.fields td:first-child { width: 26%; font-weight: 500; color: var(--ink-2);
 tr.diffrow td { background: var(--diff); }
 tr.diffrow td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 tr.diffrow:hover td { background: var(--diff-hover); }
+.doc-table-wrap { overflow-x: auto; }
+.doc-table-wrap table.t td.num, .doc-table-wrap table.t td.mono { white-space: nowrap; }
 td.pre, .pre { white-space: pre-wrap; }
 
 /* ---------- Grouped details (accordion) ---------- */

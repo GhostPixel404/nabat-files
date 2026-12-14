@@ -11,7 +11,7 @@ import { statsAnswer } from "./chat.js";
 import { setWordingHelp, wordingHelp, reply, exactAnswer, connectHostedHelp } from "./ai.js";
 import { searchPolicy } from "./search.js";
 import * as R from "./render.js";
-import { renderEvidence } from "./evidence.js";
+import { renderEvidence, docCatchCard } from "./evidence.js";
 import { initAppearance } from "./theme.js";
 
 const $ = s => document.querySelector(s);
@@ -276,6 +276,7 @@ function metricsPage() {
       ${[...byType.entries()].sort((a, b) => b[1].apps.size - a[1].apps.size).map(([t, x]) => `<tr><td>${esc(t)}</td><td class="num">${x.apps.size}</td><td class="num">${x.caught.size} (${pct(x.caught.size, x.apps.size)})</td></tr>`).join("")}</tbody></table>
       <p class="muted small">Retrospective: the checks were designed with knowledge of this data, so this is not an independent accuracy rate. The precheck itself never reads the findings. <a href="#/evidence">Breakdown by related check, and the live tests</a></p>
       ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02")])}</div>
+    ${docCatchCard()}
     <div class="card"><div class="card-title">Fairness check — aggregate only</div>
       <p class="muted small">Applications with submitted data (${withData.length}). Groups under ${MIN} are suppressed (an app setting, not a bank rule). Differences are observations for review, not causes. Attributes are never shown for one applicant.</p>
       ${fair}${R.references([R.fileLink("H04")])}</div>`;
@@ -293,11 +294,11 @@ function aboutPage() {
     <div class="card"><p>Nabat is a rule-based precheck assistant for Ghaf Bank's onboarding team: “Catch it before compliance.” It uses <b>no AI model and no paid service</b>.
     Every answer is built from the files below; policy answers are word-for-word passages from the PDFs. Ghaf Bank is a fictional teaching bank and all records are synthetic.</p>
     <table class="t"><thead><tr><th>ID</th><th>File</th><th>Rows</th><th>Used for</th></tr></thead><tbody>
-    ${[["P01", "Pre-application answers; precheck inputs"], ["H02", "Application values; precheck inputs; historical status"], ["H01", "Applicant summary and funnel stage"], ["H03", "Historical compliance findings (display and catch rate only)"], ["H04", "Aggregate fairness check only"], ["C01", "Country groups"], ["C02", "Industry status"]].map(([k, u]) => `<tr><td>${k}</td><td>${R.fileLink(k)}</td><td class="num">${DB.counts[k]}</td><td>${esc(u)}</td></tr>`).join("")}
+    ${[["P01", "Pre-application answers; precheck inputs"], ["H02", "Application values; precheck inputs; historical status"], ["H01", "Applicant summary and funnel stage"], ["H03", "Historical compliance findings (display and catch rate only)"], ["H04", "Aggregate fairness check only"], ["H05", "Document register: dates, language, readability and the name on each document are precheck inputs; the service officer's result is shown as history only"], ["H06", "Further document requests (display and the document catch rate only)"], ["C01", "Country groups"], ["C02", "Industry status"]].map(([k, u]) => `<tr><td>${k}</td><td>${R.fileLink(k)}</td><td class="num">${DB.counts[k]}</td><td>${esc(u)}</td></tr>`).join("")}
     <tr><td>R01</td><td>${R.fileLink("R01")}</td><td class="num">${DB.reviews.length}</td><td>Staff reviews (${REVIEWS.store === "shared" ? "shared Lovable Cloud table" : "written by this app"})</td></tr>
     <tr><td>D01–D08</td><td>Docs/*.pdf → website/data/policy_pages.json</td><td class="num">${DB.policy.length} passages</td><td>Policy answers and rule references</td></tr></tbody></table>
     <h3>Limits</h3><ul>
-      <li>Document pages are not in the files: readability, validity and the name on the trade licence are always “Not checked”.</li>
+      <li>The document register records each document's dates, language, readability and name, so those rules are checked. The pages themselves are not in the files: complete pages, the right document type, signatures and what each document says stay “Not checked”.</li>
       <li>The sector mapping (form labels → industry list) is the app's interpretation and should be confirmed by staff.</li>
       <li>The exports are static: status is “as exported”, not live.</li>
       <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "the Lovable app's server (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files.${wordingHelp().write ? ` When the rules have answered, Gemini may also put the answer's facts into a sentence (shown as “Written by Gemini from the facts below”). It is sent the question and those facts only: IDs, categories, numbers and dates, never a name, a contact detail, a licence number or free text. Nabat checks every ID, number, date, country and listed value in the sentence against the facts and blocks decision words; if anything doesn't match, the sentence isn't shown.` : ""} On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, the wording-help route in the published Lovable app."}</li>

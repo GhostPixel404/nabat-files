@@ -1,0 +1,421 @@
+﻿request_id,applicant_id,application_id,request_number,round,document_id,document_code,document_type,reason,requested_at,answered,answered_at,working_days_to_answer,resent_document_id
+R-0001,AP-0128,APN-0014,1,1,D-00055,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-07-16 10:21,Yes,2025-07-22 15:49,4.2,D-00057
+R-0002,AP-0128,APN-0014,2,1,D-00054,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-16 10:21,Yes,2025-07-22 15:49,4.2,D-00058
+R-0003,AP-0128,APN-0014,3,2,D-00058,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-23 08:56,Yes,2025-07-24 07:52,1.0,D-00059
+R-0004,AP-0114,APN-0028,1,1,D-00083,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-07-18 08:02,Yes,2025-07-21 10:53,1.1,D-00086
+R-0005,AP-0173,APN-0092,1,1,D-00192,TL,Trade license or certificate of incorporation,Unreadable,2025-07-22 11:52,Yes,2025-07-24 17:21,2.2,D-00200
+R-0006,AP-0173,APN-0092,2,1,D-00197,BNK,Bank statements for six months,Issued too long ago,2025-07-22 11:52,Yes,2025-07-24 17:21,2.2,D-00201
+R-0007,AP-0173,APN-0092,3,1,D-00196,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-07-22 11:52,Yes,2025-07-24 17:21,2.2,D-00202
+R-0008,AP-0157,APN-0061,1,1,D-00209,TL,Trade license or certificate of incorporation,Expired,2025-07-22 13:42,Yes,2025-07-23 14:07,1.0,D-00217
+R-0009,AP-0032,APN-0002,1,1,D-00232,TL,Trade license or certificate of incorporation,Unreadable,2025-07-23 09:33,Yes,2025-07-25 08:19,1.9,D-00238
+R-0010,AP-0032,APN-0002,2,1,D-00235,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-07-23 09:33,Yes,2025-07-25 08:19,1.9,D-00239
+R-0011,AP-0032,APN-0002,3,1,D-00234,SHR,Register of shareholders or ownership chart,Unreadable,2025-07-23 09:33,Yes,2025-07-25 08:19,1.9,D-00240
+R-0012,AP-0043,APN-0042,1,1,D-00287,TL,Trade license or certificate of incorporation,Wrong document,2025-07-24 11:28,Yes,2025-07-28 08:40,1.9,D-00294
+R-0013,AP-0043,APN-0042,2,1,D-00291,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-07-24 11:28,Yes,2025-07-28 08:40,1.9,D-00295
+R-0014,AP-0353,APN-0095,1,1,D-00308,TL,Trade license or certificate of incorporation,Expired,2025-07-24 15:54,Yes,2025-07-31 12:43,4.9,D-00316
+R-0015,AP-0353,APN-0095,2,1,D-00313,BNK,Bank statements for six months,Unreadable,2025-07-24 15:54,Yes,2025-07-31 12:43,4.9,D-00317
+R-0016,AP-0353,APN-0095,3,1,D-00310,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-07-24 15:54,Yes,2025-07-31 12:43,4.9,D-00318
+R-0017,AP-0353,APN-0095,4,1,D-00315,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-07-24 15:54,Yes,2025-07-31 12:43,4.9,D-00319
+R-0018,AP-0038,APN-0055,1,1,D-00334,MOA,Memorandum and articles of association,Unreadable,2025-07-25 09:28,Yes,2025-07-28 15:43,1.3,D-00339
+R-0019,AP-0038,APN-0055,2,1,D-00333,TL,Trade license or certificate of incorporation,Unreadable,2025-07-25 09:28,Yes,2025-07-28 15:43,1.3,D-00340
+R-0020,AP-0260,APN-0122,1,1,D-00351,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-07-25 11:05,Yes,2025-07-29 09:07,1.9,D-00354
+R-0021,AP-0260,APN-0122,2,1,D-00347,TL,Trade license or certificate of incorporation,Expired,2025-07-25 11:05,Yes,2025-07-29 09:07,1.9,D-00355
+R-0022,AP-0260,APN-0122,3,1,D-00348,MOA,Memorandum and articles of association,Unreadable,2025-07-25 11:05,Yes,2025-07-29 09:07,1.9,D-00356
+R-0023,AP-0260,APN-0122,4,2,D-00356,MOA,Memorandum and articles of association,Wrong document,2025-07-29 13:47,Yes,2025-07-31 08:30,1.8,D-00357
+R-0024,AP-0078,APN-0037,1,1,D-00362,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-07-25 14:04,Yes,2025-07-28 21:58,1.3,D-00364
+R-0025,AP-0078,APN-0037,2,1,D-00358,TL,Trade license or certificate of incorporation,Unreadable,2025-07-25 14:04,Yes,2025-07-28 21:58,1.3,D-00365
+R-0026,AP-0064,APN-0077,1,1,D-00373,FOD,Offering document of the fund,Pages missing,2025-07-25 13:00,Yes,2025-08-01 21:59,5.4,D-00376
+R-0027,AP-0329,APN-0106,1,1,D-00379,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-07-28 09:20,Yes,2025-07-30 09:35,2.0,D-00384
+R-0028,AP-0056,APN-0097,1,1,D-00409,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-28 08:20,Yes,2025-07-29 12:56,1.2,D-00414
+R-0029,AP-0086,APN-0005,1,1,D-00417,SHR,Register of shareholders or ownership chart,Wrong document,2025-07-28 08:00,Yes,2025-07-29 15:05,1.3,D-00422
+R-0030,AP-0086,APN-0005,2,1,D-00420,BNK,Bank statements for six months,Pages missing,2025-07-28 08:00,Yes,2025-07-29 15:05,1.3,D-00423
+R-0031,AP-0086,APN-0005,3,1,D-00415,TL,Trade license or certificate of incorporation,Unreadable,2025-07-28 08:00,Yes,2025-07-29 15:05,1.3,D-00424
+R-0032,AP-0318,APN-0101,1,1,D-00426,MOA,Memorandum and articles of association,Unreadable,2025-07-28 08:44,Yes,2025-08-01 13:16,4.2,D-00432
+R-0033,AP-0318,APN-0101,2,1,D-00428,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-28 08:44,Yes,2025-08-01 13:16,4.2,D-00433
+R-0034,AP-0058,APN-0058,1,1,D-00435,MOA,Memorandum and articles of association,Unreadable,2025-07-28 09:19,Yes,2025-07-29 14:05,1.2,D-00440
+R-0035,AP-0058,APN-0058,2,1,D-00438,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-07-28 09:19,Yes,2025-07-29 14:05,1.2,D-00441
+R-0036,AP-0058,APN-0058,3,1,D-00434,TL,Trade license or certificate of incorporation,Unreadable,2025-07-28 09:19,Yes,2025-07-29 14:05,1.2,D-00442
+R-0037,AP-0058,APN-0058,4,1,D-00437,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-28 09:19,Yes,2025-07-29 14:05,1.2,D-00443
+R-0038,AP-0280,APN-0115,1,1,D-00467,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-07-28 09:43,Yes,2025-07-29 20:02,1.4,D-00469
+R-0039,AP-0502,APN-0133,1,1,D-00497,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-07-28 10:20,Yes,2025-07-30 09:19,2.0,D-00498
+R-0040,AP-0506,APN-0141,1,1,D-00509,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-07-28 09:31,Yes,2025-07-31 11:53,3.1,D-00511
+R-0041,AP-0506,APN-0141,2,1,D-00510,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-07-28 09:31,Yes,2025-07-31 11:53,3.1,D-00512
+R-0042,AP-0506,APN-0141,3,1,D-00505,TL,Trade license or certificate of incorporation,Expired,2025-07-28 09:31,Yes,2025-07-31 11:53,3.1,D-00513
+R-0043,AP-0333,APN-0103,1,1,D-00523,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-07-28 09:48,Yes,2025-07-30 21:32,2.5,D-00526
+R-0044,AP-0333,APN-0103,2,1,D-00522,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-07-28 09:48,Yes,2025-07-30 21:32,2.5,D-00527
+R-0045,AP-0333,APN-0103,3,1,D-00521,MOA,Memorandum and articles of association,Wrong document,2025-07-28 09:48,Yes,2025-07-30 21:32,2.5,D-00528
+R-0046,AP-0333,APN-0103,4,1,D-00524,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-07-28 09:48,Yes,2025-07-30 21:32,2.5,D-00529
+R-0047,AP-0375,APN-0176,1,1,D-00552,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-28 10:27,No,,,
+R-0048,AP-0375,APN-0176,2,1,D-00554,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-07-28 10:27,No,,,
+R-0049,AP-0375,APN-0176,3,1,D-00549,TL,Trade license or certificate of incorporation,Wrong document,2025-07-28 10:27,No,,,
+R-0050,AP-0262,APN-0130,1,1,D-00561,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-07-28 11:59,Yes,2025-07-30 14:25,2.1,D-00562
+R-0051,AP-0262,APN-0130,2,1,D-00558,RES,Board resolution or power of attorney for the account,Unreadable,2025-07-28 11:59,Yes,2025-07-30 14:25,2.1,D-00563
+R-0052,AP-0262,APN-0130,3,1,D-00559,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-07-28 11:59,Yes,2025-07-30 14:25,2.1,D-00564
+R-0053,AP-0262,APN-0130,4,1,D-00556,MOA,Memorandum and articles of association,Unreadable,2025-07-28 11:59,Yes,2025-07-30 14:25,2.1,D-00565
+R-0054,AP-0116,APN-0084,1,1,D-00606,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-07-29 09:15,Yes,2025-07-30 13:16,1.2,D-00616
+R-0055,AP-0470,APN-0185,1,1,D-00648,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-07-29 15:57,Yes,2025-08-01 18:18,3.1,D-00651
+R-0056,AP-0426,APN-0159,1,1,D-00694,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-07-30 14:10,Yes,2025-07-31 22:46,1.4,D-00697
+R-0057,AP-0426,APN-0159,2,1,D-00690,TL,Trade license or certificate of incorporation,Unreadable,2025-07-30 14:10,Yes,2025-07-31 22:46,1.4,D-00698
+R-0058,AP-0164,APN-0170,1,1,D-00733,SOF,"Statement of the source of funds, with the main customers and suppliers",Issued too long ago,2025-07-31 12:48,Yes,2025-08-01 22:19,1.4,D-00734
+R-0059,AP-0164,APN-0170,2,1,D-00724,SHR,Register of shareholders or ownership chart,Unreadable,2025-07-31 12:48,Yes,2025-08-01 22:19,1.4,D-00735
+R-0060,AP-0490,APN-0156,1,1,D-00741,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-07-31 12:12,Yes,2025-08-05 08:12,2.8,D-00742
+R-0061,AP-0402,APN-0172,1,1,D-00780,TL,Trade license or certificate of incorporation,Unreadable,2025-08-01 10:05,Yes,2025-08-04 17:06,1.3,D-00788
+R-0062,AP-0503,APN-0169,1,1,D-00800,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-01 14:01,Yes,2025-08-05 12:49,1.9,D-00801
+R-0063,AP-0503,APN-0169,2,1,D-00795,TL,Trade license or certificate of incorporation,Expired,2025-08-01 14:01,Yes,2025-08-05 12:49,1.9,D-00802
+R-0064,AP-0549,APN-0178,1,1,D-00809,LIC,License from the financial regulator,Expired,2025-08-01 13:14,Yes,2025-08-06 08:57,2.8,D-00813
+R-0065,AP-0549,APN-0178,2,1,D-00806,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-08-01 13:14,Yes,2025-08-06 08:57,2.8,D-00814
+R-0066,AP-0177,APN-0113,1,1,D-00815,TL,Trade license or certificate of incorporation,Expired,2025-08-01 12:07,No,,,
+R-0067,AP-0177,APN-0113,2,1,D-00820,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-01 12:07,No,,,
+R-0068,AP-0276,APN-0154,1,1,D-00863,TL,Trade license or certificate of incorporation,Wrong document,2025-08-04 09:43,Yes,2025-08-07 08:35,3.0,D-00870
+R-0069,AP-0156,APN-0069,1,1,D-00884,TL,Trade license or certificate of incorporation,Pages missing,2025-08-04 08:04,Yes,2025-08-06 07:52,2.0,D-00890
+R-0070,AP-0407,APN-0138,1,1,D-00912,RES,Board resolution or power of attorney for the account,Unreadable,2025-08-04 09:45,Yes,2025-08-05 17:24,1.3,D-00915
+R-0071,AP-0008,APN-0039,1,1,D-00920,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-08-04 08:29,Yes,2025-08-08 19:21,4.5,D-00923
+R-0072,AP-0447,APN-0163,1,1,D-00930,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-04 08:07,Yes,2025-08-07 07:46,3.0,D-00931
+R-0073,AP-0309,APN-0111,1,1,D-00936,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-04 08:36,Yes,2025-08-07 07:58,3.0,D-00939
+R-0074,AP-0540,APN-0148,1,1,D-01000,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-04 09:11,Yes,2025-08-06 09:03,2.0,D-01001
+R-0075,AP-0540,APN-0148,2,1,D-00997,SHR,Register of shareholders or ownership chart,Unreadable,2025-08-04 09:11,Yes,2025-08-06 09:03,2.0,D-01002
+R-0076,AP-0464,APN-0200,1,1,D-01007,ADR,Proof of business address: tenancy contract or utility bill,Name does not match the form,2025-08-04 10:01,No,,,
+R-0077,AP-0464,APN-0200,2,1,D-01003,TL,Trade license or certificate of incorporation,Unreadable,2025-08-04 10:01,No,,,
+R-0078,AP-0307,APN-0175,1,1,D-01021,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-04 09:03,Yes,2025-08-05 14:10,1.2,D-01023
+R-0079,AP-0328,APN-0196,1,1,D-01035,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-04 09:51,No,,,
+R-0080,AP-0565,APN-0207,1,1,D-01055,BNK,Bank statements for six months,Wrong document,2025-08-04 10:25,Yes,2025-08-05 09:05,0.9,D-01058
+R-0081,AP-0208,APN-0073,1,1,D-01067,MOA,Memorandum and articles of association,Wrong document,2025-08-04 12:25,Yes,2025-08-05 14:42,1.1,D-01076
+R-0082,AP-0597,APN-0203,1,1,D-01079,SHR,Register of shareholders or ownership chart,Wrong document,2025-08-04 12:30,Yes,2025-08-06 20:51,2.3,D-01085
+R-0083,AP-0165,APN-0121,1,1,D-01087,MOA,Memorandum and articles of association,Unreadable,2025-08-04 11:17,Yes,2025-08-08 11:18,4.0,D-01093
+R-0084,AP-0165,APN-0121,2,1,D-01088,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-08-04 11:17,Yes,2025-08-08 11:18,4.0,D-01094
+R-0085,AP-0394,APN-0174,1,1,D-01103,TL,Trade license or certificate of incorporation,Unreadable,2025-08-04 13:38,Yes,2025-08-05 09:38,0.8,D-01109
+R-0086,AP-0261,APN-0205,1,1,D-01116,TL,Trade license or certificate of incorporation,Expired,2025-08-04 12:11,Yes,2025-08-06 09:42,1.9,D-01122
+R-0087,AP-0261,APN-0205,2,2,D-01122,TL,Trade license or certificate of incorporation,Unreadable,2025-08-06 13:01,Yes,2025-08-08 08:57,1.8,D-01123
+R-0088,AP-0748,APN-0243,1,1,D-01130,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-04 16:25,Yes,2025-08-06 13:33,1.9,D-01132
+R-0089,AP-0182,APN-0199,1,1,D-01135,SHR,Register of shareholders or ownership chart,Wrong document,2025-08-05 08:05,No,,,
+R-0090,AP-0083,APN-0080,1,1,D-01150,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-05 08:24,Yes,2025-08-08 07:48,3.0,D-01152
+R-0091,AP-0388,APN-0127,1,1,D-01181,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-05 11:09,Yes,2025-08-07 17:25,2.3,D-01183
+R-0092,AP-0170,APN-0182,1,1,D-01224,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-06 10:05,Yes,2025-08-12 08:11,3.9,D-01227
+R-0093,AP-0104,APN-0124,1,1,D-01243,MOA,Memorandum and articles of association,Unreadable,2025-08-06 15:17,Yes,2025-08-11 19:33,3.2,D-01249
+R-0094,AP-0104,APN-0124,2,1,D-01247,BNK,Bank statements for six months,Issued too long ago,2025-08-06 15:17,Yes,2025-08-11 19:33,3.2,D-01250
+R-0095,AP-0104,APN-0124,3,1,D-01248,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-06 15:17,Yes,2025-08-11 19:33,3.2,D-01251
+R-0096,AP-0377,APN-0179,1,1,D-01257,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-07 09:35,No,,,
+R-0097,AP-0362,APN-0198,1,1,D-01260,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-08-07 09:13,Yes,2025-08-08 11:28,1.1,D-01264
+R-0098,AP-0292,APN-0164,1,1,D-01279,SHR,Register of shareholders or ownership chart,Unreadable,2025-08-07 10:50,Yes,2025-08-08 22:06,1.5,D-01283
+R-0099,AP-0292,APN-0164,2,1,D-01282,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-07 10:50,Yes,2025-08-08 22:06,1.5,D-01284
+R-0100,AP-0412,APN-0134,1,1,D-01288,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-08-07 10:33,Yes,2025-08-11 08:52,1.9,D-01291
+R-0101,AP-0229,APN-0079,1,1,D-01297,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-07 15:12,Yes,2025-08-08 11:12,0.8,D-01299
+R-0102,AP-0252,APN-0187,1,1,D-01380,TL,Trade license or certificate of incorporation,Expired,2025-08-08 14:49,Yes,2025-08-25 16:31,11.1,D-01390
+R-0103,AP-0661,APN-0224,1,1,D-01406,MOA,Memorandum and articles of association,Unreadable,2025-08-08 15:51,Yes,2025-08-12 08:54,1.7,D-01411
+R-0104,AP-0661,APN-0224,2,1,D-01408,RES,Board resolution or power of attorney for the account,Unreadable,2025-08-08 15:51,Yes,2025-08-12 08:54,1.7,D-01412
+R-0105,AP-0818,APN-0288,1,1,D-01424,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-11 09:06,Yes,2025-08-19 17:01,6.3,D-01425
+R-0106,AP-0818,APN-0288,2,2,D-01425,IDO,Passport or Emirates ID of each owner of 25% or more,Pages missing,2025-08-20 09:22,Yes,2025-08-22 09:17,2.0,D-01426
+R-0107,AP-0217,APN-0082,1,1,D-01436,AML,Anti-money laundering policy,Unreadable,2025-08-11 10:21,No,,,
+R-0108,AP-0515,APN-0217,1,1,D-01455,TL,Trade license or certificate of incorporation,Expired,2025-08-11 08:08,Yes,2025-08-15 20:36,4.5,D-01461
+R-0109,AP-0274,APN-0086,1,1,D-01521,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-08-11 09:34,Yes,2025-08-13 14:07,2.2,D-01523
+R-0110,AP-0538,APN-0287,1,1,D-01558,BNK,Bank statements for six months,Issued too long ago,2025-08-11 09:52,Yes,2025-08-11 11:41,0.1,D-01560
+R-0111,AP-0393,APN-0152,1,1,D-01565,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-11 09:13,Yes,2025-08-12 08:50,1.0,D-01567
+R-0112,AP-0018,APN-0034,1,1,D-01598,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-11 13:13,Yes,2025-08-12 16:53,1.2,D-01600
+R-0113,AP-0621,APN-0269,1,1,D-01616,MOA,Memorandum and articles of association,Unreadable,2025-08-11 15:57,Yes,2025-08-15 19:10,4.1,D-01622
+R-0114,AP-0561,APN-0305,1,1,D-01640,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-12 08:21,Yes,2025-08-14 12:27,2.2,D-01642
+R-0115,AP-0675,APN-0250,1,1,D-01646,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-08-12 10:07,Yes,2025-08-13 08:46,0.9,D-01651
+R-0116,AP-0675,APN-0250,2,2,D-01651,RES,Board resolution or power of attorney for the account,Unreadable,2025-08-13 12:38,Yes,2025-08-14 08:38,0.8,D-01652
+R-0117,AP-0760,APN-0313,1,1,D-01673,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-12 11:30,Yes,2025-08-14 17:37,2.3,D-01674
+R-0118,AP-0761,APN-0318,1,1,D-01706,SOF,"Statement of the source of funds, with the main customers and suppliers",Unreadable,2025-08-13 08:07,Yes,2025-08-14 14:30,1.3,D-01707
+R-0119,AP-0761,APN-0318,2,1,D-01702,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-08-13 08:07,Yes,2025-08-14 14:30,1.3,D-01708
+R-0120,AP-0761,APN-0318,3,1,D-01705,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-13 08:07,Yes,2025-08-14 14:30,1.3,D-01709
+R-0121,AP-0761,APN-0318,4,2,D-01707,SOF,"Statement of the source of funds, with the main customers and suppliers",Unreadable,2025-08-15 08:37,Yes,2025-08-20 08:50,3.0,D-01710
+R-0122,AP-0614,APN-0320,1,1,D-01733,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-13 11:06,Yes,2025-08-18 08:31,2.9,D-01734
+R-0123,AP-0614,APN-0320,2,2,D-01734,IDO,Passport or Emirates ID of each owner of 25% or more,Pages missing,2025-08-18 11:16,Yes,2025-08-25 08:48,4.9,D-01735
+R-0124,AP-0636,APN-0247,1,1,D-01780,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-14 08:28,Yes,2025-08-15 15:01,1.3,D-01784
+R-0125,AP-0636,APN-0247,2,1,D-01776,TL,Trade license or certificate of incorporation,Unreadable,2025-08-14 08:28,Yes,2025-08-15 15:01,1.3,D-01785
+R-0126,AP-0636,APN-0247,3,2,D-01785,TL,Trade license or certificate of incorporation,Wrong document,2025-08-18 08:45,Yes,2025-08-21 13:04,3.2,D-01786
+R-0127,AP-0577,APN-0248,1,1,D-01881,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-15 15:03,Yes,2025-08-21 09:59,3.8,D-01885
+R-0128,AP-0833,APN-0342,1,1,D-01920,SOF,"Statement of the source of funds, with the main customers and suppliers",Unreadable,2025-08-15 16:05,Yes,2025-08-19 08:57,1.7,D-01921
+R-0129,AP-0833,APN-0342,2,1,D-01916,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-15 16:05,Yes,2025-08-19 08:57,1.7,D-01922
+R-0130,AP-0777,APN-0352,1,1,D-01923,TL,Trade license or certificate of incorporation,Unreadable,2025-08-18 09:54,Yes,2025-08-19 22:17,1.5,D-01929
+R-0131,AP-0437,APN-0158,1,1,D-01935,BNK,Bank statements for six months,Unreadable,2025-08-18 08:40,Yes,2025-08-19 08:13,1.0,D-01937
+R-0132,AP-0437,APN-0158,2,1,D-01930,TL,Trade license or certificate of incorporation,Expired,2025-08-18 08:40,Yes,2025-08-19 08:13,1.0,D-01938
+R-0133,AP-0437,APN-0158,3,1,D-01932,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-08-18 08:40,Yes,2025-08-19 08:13,1.0,D-01939
+R-0134,AP-0437,APN-0158,4,1,D-01934,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-18 08:40,Yes,2025-08-19 08:13,1.0,D-01940
+R-0135,AP-0827,APN-0347,1,1,D-01948,MOA,Memorandum and articles of association,Wrong document,2025-08-18 09:48,Yes,2025-08-21 18:27,3.4,D-01953
+R-0136,AP-0827,APN-0347,2,2,D-01953,MOA,Memorandum and articles of association,Wrong document,2025-08-22 09:09,Yes,2025-08-27 10:21,3.1,D-01954
+R-0137,AP-0635,APN-0279,1,1,D-01955,TL,Trade license or certificate of incorporation,Wrong document,2025-08-18 09:06,Yes,2025-08-19 10:06,1.0,D-01964
+R-0138,AP-0408,APN-0186,1,1,D-02041,RES,Board resolution or power of attorney for the account,Unreadable,2025-08-18 08:45,No,,,
+R-0139,AP-0408,APN-0186,2,1,D-02045,CGS,Certificate of good standing,Issued too long ago,2025-08-18 08:45,No,,,
+R-0140,AP-0408,APN-0186,3,1,D-02044,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-18 08:45,No,,,
+R-0141,AP-0569,APN-0356,1,1,D-02082,RES,Board resolution or power of attorney for the account,Unreadable,2025-08-19 10:20,Yes,2025-08-21 15:20,2.2,D-02085
+R-0142,AP-0569,APN-0356,2,2,D-02085,RES,Board resolution or power of attorney for the account,Wrong document,2025-08-22 09:44,No,,,
+R-0143,AP-0896,APN-0362,1,1,D-02093,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-19 08:36,Yes,2025-08-20 09:25,1.0,D-02094
+R-0144,AP-0896,APN-0362,2,1,D-02086,TL,Trade license or certificate of incorporation,Unreadable,2025-08-19 08:36,Yes,2025-08-20 09:25,1.0,D-02095
+R-0145,AP-0896,APN-0362,3,1,D-02087,MOA,Memorandum and articles of association,Unreadable,2025-08-19 08:36,Yes,2025-08-20 09:25,1.0,D-02096
+R-0146,AP-0886,APN-0338,1,1,D-02116,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-19 12:33,Yes,2025-08-21 15:41,2.1,D-02117
+R-0147,AP-0729,APN-0327,1,1,D-02123,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-19 15:31,Yes,2025-08-21 08:43,1.7,D-02124
+R-0148,AP-0925,APN-0380,1,1,D-02134,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-08-19 14:34,Yes,2025-08-20 19:31,1.2,D-02137
+R-0149,AP-0736,APN-0319,1,1,D-02148,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-19 16:53,Yes,2025-08-21 09:29,1.7,D-02151
+R-0150,AP-0736,APN-0319,2,1,D-02144,TL,Trade license or certificate of incorporation,Expired,2025-08-19 16:53,Yes,2025-08-21 09:29,1.7,D-02152
+R-0151,AP-1022,APN-0405,1,1,D-02195,TL,Trade license or certificate of incorporation,Expired,2025-08-20 09:38,Yes,2025-08-22 11:18,2.1,D-02201
+R-0152,AP-1022,APN-0405,2,1,D-02196,MOA,Memorandum and articles of association,Wrong document,2025-08-20 09:38,Yes,2025-08-22 11:18,2.1,D-02202
+R-0153,AP-0792,APN-0411,1,1,D-02237,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-21 14:23,Yes,2025-08-21 15:43,0.1,D-02238
+R-0154,AP-0701,APN-0306,1,1,D-02256,TL,Trade license or certificate of incorporation,Expired,2025-08-22 08:30,Yes,2025-08-26 12:59,2.2,D-02264
+R-0155,AP-0701,APN-0306,2,2,D-02264,TL,Trade license or certificate of incorporation,Pages missing,2025-08-26 14:59,Yes,2025-08-28 08:20,1.7,D-02265
+R-0156,AP-0954,APN-0370,1,1,D-02272,TL,Trade license or certificate of incorporation,Expired,2025-08-22 09:02,Yes,2025-08-25 10:01,1.0,D-02281
+R-0157,AP-1038,APN-0432,1,1,D-02303,TL,Trade license or certificate of incorporation,Unreadable,2025-08-22 15:47,Yes,2025-08-27 10:18,2.8,D-02310
+R-0158,AP-0529,APN-0301,1,1,D-02348,TL,Trade license or certificate of incorporation,Expired,2025-08-25 08:39,Yes,2025-08-28 09:16,3.0,D-02354
+R-0159,AP-0448,APN-0225,1,1,D-02442,LIC,License from the financial regulator,Expired,2025-08-25 09:33,Yes,2025-08-27 22:29,2.5,D-02446
+R-0160,AP-0298,APN-0265,1,1,D-02458,AML,Anti-money laundering policy,Unreadable,2025-08-25 09:00,Yes,2025-08-27 08:56,2.0,D-02461
+R-0161,AP-0912,APN-0418,1,1,D-02470,MOA,Memorandum and articles of association,Wrong document,2025-08-25 09:47,Yes,2025-08-27 19:06,2.4,D-02480
+R-0162,AP-0912,APN-0418,2,2,D-02480,MOA,Memorandum and articles of association,Wrong document,2025-08-28 09:38,No,,,
+R-0163,AP-1176,APN-0467,1,1,D-02503,MOA,Memorandum and articles of association,Unreadable,2025-08-25 14:08,Yes,2025-08-28 09:58,2.8,D-02509
+R-0164,AP-1176,APN-0467,2,1,D-02506,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-08-25 14:08,Yes,2025-08-28 09:58,2.8,D-02510
+R-0165,AP-1176,APN-0467,3,1,D-02502,TL,Trade license or certificate of incorporation,Unreadable,2025-08-25 14:08,Yes,2025-08-28 09:58,2.8,D-02511
+R-0166,AP-0737,APN-0316,1,1,D-02526,TL,Trade license or certificate of incorporation,Wrong document,2025-08-26 08:26,No,,,
+R-0167,AP-1046,APN-0445,1,1,D-02538,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-08-26 10:13,Yes,2025-08-27 09:08,1.0,D-02539
+R-0168,AP-1046,APN-0445,2,2,D-02539,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-08-27 11:54,Yes,2025-08-28 13:57,1.1,D-02540
+R-0169,AP-1103,APN-0462,1,1,D-02562,MOA,Memorandum and articles of association,Wrong document,2025-08-26 09:09,Yes,2025-08-28 08:39,2.0,D-02567
+R-0170,AP-1028,APN-0468,1,1,D-02586,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-08-26 11:47,Yes,2025-08-28 07:34,1.8,D-02589
+R-0171,AP-1028,APN-0468,2,1,D-02587,BNK,Bank statements for six months,Issued too long ago,2025-08-26 11:47,Yes,2025-08-28 07:34,1.8,D-02590
+R-0172,AP-0939,APN-0449,1,1,D-02668,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-08-27 11:13,Yes,2025-08-28 07:13,0.8,D-02669
+R-0173,AP-0939,APN-0449,2,1,D-02666,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-08-27 11:13,Yes,2025-08-28 07:13,0.8,D-02670
+R-0174,AP-0939,APN-0449,3,2,D-02670,RES,Board resolution or power of attorney for the account,Wrong document,2025-08-28 09:23,Yes,2025-09-01 08:07,1.9,D-02671
+R-0175,AP-0651,APN-0246,1,1,D-02696,BNK,Bank statements for six months,Unreadable,2025-08-28 08:10,Yes,2025-08-29 08:13,1.0,D-02699
+R-0176,AP-1003,APN-0428,1,1,D-02737,BNK,Bank statements for six months,Wrong document,2025-08-29 08:31,Yes,2025-09-01 20:18,1.5,D-02739
+R-0177,AP-0960,APN-0395,1,1,D-02742,SHR,Register of shareholders or ownership chart,Wrong document,2025-08-29 14:18,Yes,2025-09-03 08:59,2.8,D-02746
+R-0178,AP-0591,APN-0266,1,1,D-02764,SHR,Register of shareholders or ownership chart,Wrong document,2025-09-01 08:46,Yes,2025-09-04 08:47,3.0,D-02768
+R-0179,AP-0591,APN-0266,2,1,D-02762,TL,Trade license or certificate of incorporation,Unreadable,2025-09-01 08:46,Yes,2025-09-04 08:47,3.0,D-02769
+R-0180,AP-1122,APN-0483,1,1,D-02786,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-01 09:36,No,,,
+R-0181,AP-1122,APN-0483,2,1,D-02782,TL,Trade license or certificate of incorporation,Expired,2025-09-01 09:36,No,,,
+R-0182,AP-1122,APN-0483,3,1,D-02785,RES,Board resolution or power of attorney for the account,Wrong document,2025-09-01 09:36,No,,,
+R-0183,AP-0895,APN-0361,1,1,D-02793,ADR,Proof of business address: tenancy contract or utility bill,Name does not match the form,2025-09-01 10:22,Yes,2025-09-03 16:05,2.2,D-02796
+R-0184,AP-1205,APN-0505,1,1,D-02802,BNK,Bank statements for six months,Issued too long ago,2025-09-01 08:12,Yes,2025-09-02 09:46,1.1,D-02804
+R-0185,AP-1092,APN-0437,1,1,D-02809,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-01 10:00,Yes,2025-09-02 08:40,0.9,D-02812
+R-0186,AP-1008,APN-0377,1,1,D-02843,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-01 10:28,No,,,
+R-0187,AP-1148,APN-0440,1,1,D-02874,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-01 09:13,No,,,
+R-0188,AP-1104,APN-0485,1,1,D-02899,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-01 09:33,Yes,2025-09-02 14:22,1.2,D-02905
+R-0189,AP-1087,APN-0461,1,1,D-02915,RES,Board resolution or power of attorney for the account,Unreadable,2025-09-01 09:53,Yes,2025-09-02 08:32,0.9,D-02919
+R-0190,AP-0936,APN-0415,1,1,D-02927,MOA,Memorandum and articles of association,Unreadable,2025-09-01 13:21,Yes,2025-09-03 22:18,2.4,D-02932
+R-0191,AP-0936,APN-0415,2,2,D-02932,MOA,Memorandum and articles of association,Wrong document,2025-09-04 08:23,Yes,2025-09-08 17:24,2.4,D-02933
+R-0192,AP-1227,APN-0535,1,1,D-02949,TL,Trade license or certificate of incorporation,Pages missing,2025-09-01 17:51,Yes,2025-09-04 07:47,2.6,D-02955
+R-0193,AP-0789,APN-0333,1,1,D-02966,SHR,Register of shareholders or ownership chart,Unreadable,2025-09-02 10:19,Yes,2025-09-05 08:59,2.9,D-02971
+R-0194,AP-0789,APN-0333,2,2,D-02971,SHR,Register of shareholders or ownership chart,Unreadable,2025-09-05 13:32,Yes,2025-09-10 07:31,2.7,D-02972
+R-0195,AP-1068,APN-0466,1,1,D-02994,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-02 12:14,Yes,2025-09-03 08:14,0.8,D-02997
+R-0196,AP-0783,APN-0307,1,1,D-03016,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-02 15:01,No,,,
+R-0197,AP-0783,APN-0307,2,1,D-03015,RES,Board resolution or power of attorney for the account,Wrong document,2025-09-02 15:01,No,,,
+R-0198,AP-1273,APN-0489,1,1,D-03020,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-02 16:33,Yes,2025-09-04 14:57,1.9,D-03024
+R-0199,AP-1273,APN-0489,2,1,D-03019,MOA,Memorandum and articles of association,Unreadable,2025-09-02 16:33,Yes,2025-09-04 14:57,1.9,D-03025
+R-0200,AP-1273,APN-0489,3,1,D-03023,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-02 16:33,Yes,2025-09-04 14:57,1.9,D-03026
+R-0201,AP-1043,APN-0451,1,1,D-03052,TL,Trade license or certificate of incorporation,Expired,2025-09-03 13:54,Yes,2025-09-08 09:08,2.8,D-03058
+R-0202,AP-1043,APN-0451,2,1,D-03057,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-09-03 13:54,Yes,2025-09-08 09:08,2.8,D-03059
+R-0203,AP-1043,APN-0451,3,1,D-03053,MOA,Memorandum and articles of association,Pages missing,2025-09-03 13:54,Yes,2025-09-08 09:08,2.8,D-03060
+R-0204,AP-1099,APN-0442,1,1,D-03099,TL,Trade license or certificate of incorporation,Expired,2025-09-04 09:31,Yes,2025-09-08 18:23,2.4,D-03105
+R-0205,AP-1099,APN-0442,2,1,D-03103,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-04 09:31,Yes,2025-09-08 18:23,2.4,D-03106
+R-0206,AP-0547,APN-0413,1,1,D-03152,BNK,Bank statements for six months,Unreadable,2025-09-04 14:02,No,,,
+R-0207,AP-0547,APN-0413,2,1,D-03148,MOA,Memorandum and articles of association,Unreadable,2025-09-04 14:02,No,,,
+R-0208,AP-0966,APN-0398,1,1,D-03191,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-05 10:11,Yes,2025-09-08 19:33,1.4,D-03192
+R-0209,AP-0966,APN-0398,2,1,D-03188,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-05 10:11,Yes,2025-09-08 19:33,1.4,D-03193
+R-0210,AP-0966,APN-0398,3,1,D-03190,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-05 10:11,Yes,2025-09-08 19:33,1.4,D-03194
+R-0211,AP-0966,APN-0398,4,2,D-03194,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-09 08:13,Yes,2025-09-11 10:17,2.1,D-03195
+R-0212,AP-1160,APN-0474,1,1,D-03200,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-05 10:00,Yes,2025-09-08 13:26,1.1,D-03203
+R-0213,AP-1160,APN-0474,2,1,D-03201,BNK,Bank statements for six months,Issued too long ago,2025-09-05 10:00,Yes,2025-09-08 13:26,1.1,D-03204
+R-0214,AP-1160,APN-0474,3,2,D-03204,BNK,Bank statements for six months,Unreadable,2025-09-08 16:40,Yes,2025-09-10 08:44,1.7,D-03205
+R-0215,AP-1301,APN-0520,1,1,D-03237,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-05 13:09,Yes,2025-09-12 11:31,4.9,D-03239
+R-0216,AP-0357,APN-0216,1,1,D-03255,BNK,Bank statements for six months,Issued too long ago,2025-09-08 08:25,Yes,2025-09-10 07:49,2.0,D-03261
+R-0217,AP-1330,APN-0551,1,1,D-03289,BNK,Bank statements for six months,Unreadable,2025-09-08 09:55,Yes,2025-09-11 09:33,3.0,D-03291
+R-0218,AP-1319,APN-0565,1,1,D-03316,TL,Trade license or certificate of incorporation,Unreadable,2025-09-08 09:26,Yes,2025-09-10 11:07,2.1,D-03322
+R-0219,AP-1194,APN-0555,1,1,D-03345,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-09-08 08:58,Yes,2025-09-09 22:41,1.6,D-03351
+R-0220,AP-1194,APN-0555,2,1,D-03344,BNK,Bank statements for six months,Name does not match the form,2025-09-08 08:58,Yes,2025-09-09 22:41,1.6,D-03352
+R-0221,AP-0813,APN-0417,1,1,D-03361,AML,Anti-money laundering policy,Issued too long ago,2025-09-08 09:02,Yes,2025-09-17 18:07,7.4,D-03364
+R-0222,AP-1337,APN-0570,1,1,D-03432,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-08 10:09,Yes,2025-09-10 07:01,1.9,D-03437
+R-0223,AP-1372,APN-0578,1,1,D-03440,SHR,Register of shareholders or ownership chart,Wrong document,2025-09-08 08:31,Yes,2025-09-09 09:38,1.0,D-03444
+R-0224,AP-1309,APN-0563,1,1,D-03470,TL,Trade license or certificate of incorporation,Pages missing,2025-09-08 09:02,Yes,2025-09-09 13:52,1.2,D-03482
+R-0225,AP-1309,APN-0563,2,2,D-03482,TL,Trade license or certificate of incorporation,Unreadable,2025-09-09 17:30,Yes,2025-09-11 18:13,2.0,D-03483
+R-0226,AP-1085,APN-0419,1,1,D-03513,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-08 10:14,No,,,
+R-0227,AP-0525,APN-0286,1,1,D-03553,MOA,Memorandum and articles of association,Unreadable,2025-09-08 15:09,Yes,2025-09-11 09:31,2.8,D-03562
+R-0228,AP-1402,APN-0571,1,1,D-03599,FOD,Offering document of the fund,Unreadable,2025-09-09 08:09,Yes,2025-09-11 09:06,2.0,D-03602
+R-0229,AP-1402,APN-0571,2,2,D-03602,FOD,Offering document of the fund,Unreadable,2025-09-11 12:41,Yes,2025-09-12 14:54,1.1,D-03603
+R-0230,AP-1452,APN-0600,1,1,D-03716,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-10 14:26,Yes,2025-09-11 22:15,1.3,D-03718
+R-0231,AP-1101,APN-0596,1,1,D-03723,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-10 14:05,Yes,2025-09-12 10:50,1.9,D-03730
+R-0232,AP-1262,APN-0517,1,1,D-03733,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-11 09:13,Yes,2025-09-12 21:10,1.5,D-03737
+R-0233,AP-1364,APN-0625,1,1,D-03781,MOA,Memorandum and articles of association,Pages missing,2025-09-12 09:19,Yes,2025-09-18 07:30,3.9,D-03790
+R-0234,AP-1364,APN-0625,2,2,D-03790,MOA,Memorandum and articles of association,Wrong document,2025-09-18 11:18,Yes,2025-09-22 08:55,1.9,D-03791
+R-0235,AP-1242,APN-0495,1,1,D-03809,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-12 14:39,No,,,
+R-0236,AP-1255,APN-0547,1,1,D-03859,SOF,"Statement of the source of funds, with the main customers and suppliers",Unreadable,2025-09-15 08:12,Yes,2025-09-22 08:32,5.0,D-03860
+R-0237,AP-1255,APN-0547,2,1,D-03851,MOA,Memorandum and articles of association,Pages missing,2025-09-15 08:12,Yes,2025-09-22 08:32,5.0,D-03861
+R-0238,AP-1460,APN-0603,1,1,D-03879,MOA,Memorandum and articles of association,Pages missing,2025-09-15 08:22,Yes,2025-09-17 09:06,2.0,D-03884
+R-0239,AP-1281,APN-0536,1,1,D-03889,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-15 09:13,Yes,2025-09-22 09:49,5.0,D-03897
+R-0240,AP-1281,APN-0536,2,1,D-03885,TL,Trade license or certificate of incorporation,Unreadable,2025-09-15 09:13,Yes,2025-09-22 09:49,5.0,D-03898
+R-0241,AP-1267,APN-0553,1,1,D-03903,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-15 08:42,Yes,2025-09-16 07:33,1.0,D-03905
+R-0242,AP-1459,APN-0613,1,1,D-03915,FIN,Audited financial statements,Unreadable,2025-09-15 09:28,Yes,2025-09-19 09:08,4.0,D-03917
+R-0243,AP-1272,APN-0515,1,1,D-03918,TL,Trade license or certificate of incorporation,Expired,2025-09-15 10:15,Yes,2025-09-16 07:08,0.9,D-03924
+R-0244,AP-1272,APN-0515,2,1,D-03923,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-15 10:15,Yes,2025-09-16 07:08,0.9,D-03925
+R-0245,AP-1399,APN-0583,1,1,D-03930,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-15 08:29,Yes,2025-09-16 08:11,1.0,D-03936
+R-0246,AP-1399,APN-0583,2,2,D-03936,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-16 11:55,No,,,
+R-0247,AP-1378,APN-0628,1,1,D-03948,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-15 08:02,Yes,2025-09-16 13:30,1.2,D-03952
+R-0248,AP-1354,APN-0641,1,1,D-03979,TL,Trade license or certificate of incorporation,Wrong document,2025-09-15 09:13,Yes,2025-09-17 09:15,2.0,D-03986
+R-0249,AP-1439,APN-0632,1,1,D-04020,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-15 17:28,Yes,2025-09-17 08:15,1.6,D-04030
+R-0250,AP-1439,APN-0632,2,1,D-04023,BNK,Bank statements for six months,Pages missing,2025-09-15 17:28,Yes,2025-09-17 08:15,1.6,D-04031
+R-0251,AP-1484,APN-0608,1,1,D-04055,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-16 15:40,No,,,
+R-0252,AP-1484,APN-0608,2,1,D-04056,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-16 15:40,No,,,
+R-0253,AP-1214,APN-0599,1,1,D-04121,FIN,Audited financial statements,Issued too long ago,2025-09-17 11:29,Yes,2025-09-22 09:05,2.9,D-04123
+R-0254,AP-1254,APN-0594,1,1,D-04128,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-17 13:42,Yes,2025-09-17 15:24,0.1,D-04136
+R-0255,AP-1515,APN-0687,1,1,D-04196,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-18 10:14,Yes,2025-09-19 14:26,1.2,D-04201
+R-0256,AP-1521,APN-0661,1,1,D-04235,SOF,"Statement of the source of funds, with the main customers and suppliers",Issued too long ago,2025-09-18 12:58,Yes,2025-09-29 18:58,7.2,D-04236
+R-0257,AP-1521,APN-0661,2,2,D-04236,SOF,"Statement of the source of funds, with the main customers and suppliers",Unreadable,2025-09-30 09:25,No,,,
+R-0258,AP-1432,APN-0692,1,1,D-04243,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-09-18 13:06,Yes,2025-09-22 09:12,1.8,D-04244
+R-0259,AP-1641,APN-0648,1,1,D-04245,TL,Trade license or certificate of incorporation,Unreadable,2025-09-18 17:53,Yes,2025-09-19 13:53,0.8,D-04251
+R-0260,AP-1641,APN-0648,2,1,D-04250,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-18 17:53,Yes,2025-09-19 13:53,0.8,D-04252
+R-0261,AP-1641,APN-0648,3,1,D-04249,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-18 17:53,Yes,2025-09-19 13:53,0.8,D-04253
+R-0262,AP-1626,APN-0680,1,1,D-04291,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-19 09:58,Yes,2025-09-22 14:15,1.2,D-04293
+R-0263,AP-1626,APN-0680,2,2,D-04293,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-09-22 17:25,Yes,2025-09-24 07:48,1.6,D-04294
+R-0264,AP-1550,APN-0668,1,1,D-04366,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-22 08:36,Yes,2025-09-25 07:23,2.9,D-04368
+R-0265,AP-0368,APN-0171,1,1,D-04395,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-22 09:20,Yes,2025-09-23 15:49,1.3,D-04397
+R-0266,AP-1578,APN-0707,1,1,D-04412,TL,Trade license or certificate of incorporation,Unreadable,2025-09-22 08:31,Yes,2025-09-23 16:28,1.3,D-04418
+R-0267,AP-1466,APN-0636,1,1,D-04420,MOA,Memorandum and articles of association,Wrong document,2025-09-22 09:02,No,,,
+R-0268,AP-1411,APN-0591,1,1,D-04435,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-22 08:51,Yes,2025-09-25 10:35,3.1,D-04438
+R-0269,AP-1594,APN-0713,1,1,D-04463,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-22 08:44,Yes,2025-09-24 18:53,2.4,D-04464
+R-0270,AP-1682,APN-0670,1,1,D-04500,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-22 08:53,Yes,2025-09-29 19:17,5.4,D-04501
+R-0271,AP-1682,APN-0670,2,1,D-04499,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-22 08:53,Yes,2025-09-29 19:17,5.4,D-04502
+R-0272,AP-1682,APN-0670,3,1,D-04497,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-22 08:53,Yes,2025-09-29 19:17,5.4,D-04503
+R-0273,AP-1524,APN-0696,1,1,D-04506,SHR,Register of shareholders or ownership chart,Unreadable,2025-09-22 09:27,No,,,
+R-0274,AP-1524,APN-0696,2,1,D-04507,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-22 09:27,No,,,
+R-0275,AP-1524,APN-0696,3,1,D-04509,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-22 09:27,No,,,
+R-0276,AP-1524,APN-0696,4,1,D-04508,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-22 09:27,No,,,
+R-0277,AP-1175,APN-0574,1,1,D-04518,FIN,Audited financial statements,Issued too long ago,2025-09-22 14:09,Yes,2025-09-23 14:39,1.0,D-04520
+R-0278,AP-1175,APN-0574,2,1,D-04513,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-22 14:09,Yes,2025-09-23 14:39,1.0,D-04521
+R-0279,AP-1175,APN-0574,3,1,D-04512,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-22 14:09,Yes,2025-09-23 14:39,1.0,D-04522
+R-0280,AP-1477,APN-0780,1,1,D-04534,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-09-22 14:11,Yes,2025-09-23 10:11,0.8,D-04536
+R-0281,AP-1783,APN-0749,1,1,D-04545,FIN,Audited financial statements,Pages missing,2025-09-22 14:08,Yes,2025-09-24 10:18,1.8,D-04547
+R-0282,AP-1827,APN-0760,1,1,D-04561,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-22 13:19,Yes,2025-09-24 12:39,2.0,D-04562
+R-0283,AP-1827,APN-0760,2,1,D-04557,RES,Board resolution or power of attorney for the account,Wrong document,2025-09-22 13:19,Yes,2025-09-24 12:39,2.0,D-04563
+R-0284,AP-1827,APN-0760,3,2,D-04563,RES,Board resolution or power of attorney for the account,Unreadable,2025-09-24 14:33,Yes,2025-09-25 10:33,0.8,D-04564
+R-0285,AP-1636,APN-0730,1,1,D-04578,RES,Board resolution or power of attorney for the account,Unreadable,2025-09-22 16:39,Yes,2025-09-30 07:00,5.6,D-04582
+R-0286,AP-1690,APN-0748,1,1,D-04589,TL,Trade license or certificate of incorporation,Expired,2025-09-22 17:53,No,,,
+R-0287,AP-1247,APN-0637,1,1,D-04621,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-23 08:43,Yes,2025-09-26 11:53,3.1,D-04629
+R-0288,AP-1422,APN-0616,1,1,D-04644,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-23 11:44,Yes,2025-10-02 14:43,7.1,D-04649
+R-0289,AP-1326,APN-0717,1,1,D-04658,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-23 17:51,Yes,2025-09-24 15:30,0.9,D-04663
+R-0290,AP-1326,APN-0717,2,1,D-04662,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-23 17:51,Yes,2025-09-24 15:30,0.9,D-04664
+R-0291,AP-1326,APN-0717,3,1,D-04661,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-23 17:51,Yes,2025-09-24 15:30,0.9,D-04665
+R-0292,AP-1736,APN-0737,1,1,D-04707,BNK,Bank statements for six months,Issued too long ago,2025-09-24 14:43,Yes,2025-09-25 15:35,1.0,D-04709
+R-0293,AP-1736,APN-0737,2,1,D-04705,RES,Board resolution or power of attorney for the account,Unreadable,2025-09-24 14:43,Yes,2025-09-25 15:35,1.0,D-04710
+R-0294,AP-1736,APN-0737,3,1,D-04706,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-24 14:43,Yes,2025-09-25 15:35,1.0,D-04711
+R-0295,AP-1596,APN-0693,1,1,D-04723,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-09-24 13:23,Yes,2025-09-26 08:07,1.8,D-04726
+R-0296,AP-1370,APN-0653,1,1,D-04729,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-24 13:10,Yes,2025-09-26 19:09,2.2,D-04734
+R-0297,AP-1285,APN-0526,1,1,D-04735,TL,Trade license or certificate of incorporation,Unreadable,2025-09-24 15:22,Yes,2025-09-29 09:52,2.8,D-04744
+R-0298,AP-1413,APN-0590,1,1,D-04773,TL,Trade license or certificate of incorporation,Wrong document,2025-09-25 08:32,No,,,
+R-0299,AP-1874,APN-0732,1,1,D-04780,MOA,Memorandum and articles of association,Unreadable,2025-09-25 11:44,Yes,2025-09-25 14:17,0.1,D-04788
+R-0300,AP-1823,APN-0794,1,1,D-04869,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-26 12:39,Yes,2025-09-30 07:28,1.8,D-04873
+R-0301,AP-1823,APN-0794,2,1,D-04867,TL,Trade license or certificate of incorporation,Expired,2025-09-26 12:39,Yes,2025-09-30 07:28,1.8,D-04874
+R-0302,AP-1561,APN-0747,1,1,D-04888,TL,Trade license or certificate of incorporation,Wrong document,2025-09-26 15:51,Yes,2025-09-30 19:51,2.2,D-04900
+R-0303,AP-1561,APN-0747,2,1,D-04897,AML,Anti-money laundering policy,Issued too long ago,2025-09-26 15:51,Yes,2025-09-30 19:51,2.2,D-04901
+R-0304,AP-1669,APN-0759,1,1,D-04904,SHR,Register of shareholders or ownership chart,Wrong document,2025-09-29 08:26,Yes,2025-10-01 09:04,2.0,D-04913
+R-0305,AP-1545,APN-0665,1,1,D-04916,SHR,Register of shareholders or ownership chart,Unreadable,2025-09-29 08:47,Yes,2025-09-30 08:13,1.0,D-04921
+R-0306,AP-1790,APN-0812,1,1,D-04935,TL,Trade license or certificate of incorporation,Pages missing,2025-09-29 08:03,Yes,2025-09-30 16:47,1.4,D-04941
+R-0307,AP-1790,APN-0812,2,1,D-04938,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-29 08:03,Yes,2025-09-30 16:47,1.4,D-04942
+R-0308,AP-1817,APN-0719,1,1,D-04943,TL,Trade license or certificate of incorporation,Expired,2025-09-29 10:10,Yes,2025-10-06 12:14,5.1,D-04949
+R-0309,AP-1817,APN-0719,2,1,D-04945,SHR,Register of shareholders or ownership chart,Unreadable,2025-09-29 10:10,Yes,2025-10-06 12:14,5.1,D-04950
+R-0310,AP-1817,APN-0719,3,1,D-04946,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-29 10:10,Yes,2025-10-06 12:14,5.1,D-04951
+R-0311,AP-1954,APN-0844,1,1,D-04991,FIN,Audited financial statements,Pages missing,2025-09-29 09:06,Yes,2025-09-30 08:26,1.0,D-04995
+R-0312,AP-1954,APN-0844,2,1,D-04989,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-09-29 09:06,Yes,2025-09-30 08:26,1.0,D-04996
+R-0313,AP-1871,APN-0790,1,1,D-05023,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-29 09:23,Yes,2025-09-30 07:41,0.9,D-05027
+R-0314,AP-1871,APN-0790,2,2,D-05027,SHR,Register of shareholders or ownership chart,Wrong document,2025-09-30 09:24,Yes,2025-10-01 08:56,1.0,D-05028
+R-0315,AP-1371,APN-0662,1,1,D-05034,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-29 10:13,Yes,2025-10-03 07:55,3.9,D-05039
+R-0316,AP-1100,APN-0704,1,1,D-05048,MOA,Memorandum and articles of association,Unreadable,2025-09-29 08:05,Yes,2025-09-30 19:15,1.5,D-05058
+R-0317,AP-1644,APN-0742,1,1,D-05077,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-29 12:20,Yes,2025-09-30 08:20,0.8,D-05079
+R-0318,AP-1763,APN-0825,1,1,D-05094,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-29 13:34,Yes,2025-10-01 07:31,1.7,D-05095
+R-0319,AP-1692,APN-0797,1,1,D-05108,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-29 17:13,Yes,2025-10-06 11:31,4.8,D-05110
+R-0320,AP-1692,APN-0797,2,1,D-05107,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-09-29 17:13,Yes,2025-10-06 11:31,4.8,D-05111
+R-0321,AP-1740,APN-0814,1,1,D-05115,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-09-29 15:57,Yes,2025-10-01 20:54,2.2,D-05118
+R-0322,AP-1740,APN-0814,2,2,D-05118,RES,Board resolution or power of attorney for the account,Wrong document,2025-10-02 10:15,No,,,
+R-0323,AP-1792,APN-0862,1,1,D-05132,MOA,Memorandum and articles of association,Unreadable,2025-09-30 09:23,Yes,2025-10-03 19:32,3.4,D-05138
+R-0324,AP-1750,APN-0774,1,1,D-05196,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-30 13:28,Yes,2025-10-07 07:01,4.7,D-05198
+R-0325,AP-1750,APN-0774,2,1,D-05194,RES,Board resolution or power of attorney for the account,Unreadable,2025-09-30 13:28,Yes,2025-10-07 07:01,4.7,D-05199
+R-0326,AP-1869,APN-0839,1,1,D-05202,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-09-30 14:49,Yes,2025-10-02 09:48,1.8,D-05210
+R-0327,AP-1681,APN-0840,1,1,D-05223,BNK,Bank statements for six months,Unreadable,2025-09-30 17:29,Yes,2025-10-06 11:51,3.8,D-05226
+R-0328,AP-1788,APN-0722,1,1,D-05250,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-09-30 17:32,Yes,2025-10-02 22:05,2.2,D-05251
+R-0329,AP-1679,APN-0837,1,1,D-05253,MOA,Memorandum and articles of association,Unreadable,2025-10-01 10:10,Yes,2025-10-03 09:23,2.0,D-05258
+R-0330,AP-1746,APN-0819,1,1,D-05311,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-02 10:12,Yes,2025-10-02 12:30,0.1,D-05314
+R-0331,AP-1819,APN-0761,1,1,D-05330,BNK,Bank statements for six months,Issued too long ago,2025-10-02 09:46,Yes,2025-10-07 09:05,3.0,D-05333
+R-0332,AP-1819,APN-0761,2,1,D-05331,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-02 09:46,Yes,2025-10-07 09:05,3.0,D-05334
+R-0333,AP-1631,APN-0733,1,1,D-05363,MOA,Memorandum and articles of association,Unreadable,2025-10-02 12:56,Yes,2025-10-07 13:14,3.0,D-05368
+R-0334,AP-1899,APN-0801,1,1,D-05369,TL,Trade license or certificate of incorporation,Expired,2025-10-02 14:33,Yes,2025-10-06 07:19,1.7,D-05375
+R-0335,AP-1349,APN-0538,1,1,D-05379,RES,Board resolution or power of attorney for the account,Wrong document,2025-10-02 15:05,Yes,2025-10-06 07:52,1.7,D-05382
+R-0336,AP-1729,APN-0781,1,1,D-05399,SHR,Register of shareholders or ownership chart,Unreadable,2025-10-02 15:56,Yes,2025-10-08 19:08,4.1,D-05404
+R-0337,AP-1729,APN-0781,2,2,D-05404,SHR,Register of shareholders or ownership chart,Pages missing,2025-10-09 10:25,Yes,2025-10-10 20:18,1.4,D-05405
+R-0338,AP-1932,APN-0770,1,1,D-05420,SHR,Register of shareholders or ownership chart,Unreadable,2025-10-03 13:11,No,,,
+R-0339,AP-1985,APN-0879,1,1,D-05424,TL,Trade license or certificate of incorporation,Pages missing,2025-10-03 14:58,Yes,2025-10-08 07:27,2.7,D-05430
+R-0340,AP-1853,APN-0729,1,1,D-05441,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-10-03 13:38,Yes,2025-10-06 09:38,0.8,D-05446
+R-0341,AP-1926,APN-0831,1,1,D-05450,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-03 17:31,Yes,2025-10-08 09:37,2.7,D-05456
+R-0342,AP-1635,APN-0667,1,1,D-05462,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-06 08:15,Yes,2025-10-08 10:32,2.1,D-05463
+R-0343,AP-1894,APN-0857,1,1,D-05474,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-10-06 10:13,Yes,2025-10-13 21:39,5.5,D-05477
+R-0344,AP-1894,APN-0857,2,1,D-05473,RES,Board resolution or power of attorney for the account,Unreadable,2025-10-06 10:13,Yes,2025-10-13 21:39,5.5,D-05478
+R-0345,AP-1835,APN-0762,1,1,D-05501,SOF,"Statement of the source of funds, with the main customers and suppliers",Issued too long ago,2025-10-06 09:07,Yes,2025-10-14 18:47,6.4,D-05502
+R-0346,AP-1835,APN-0762,2,1,D-05495,TL,Trade license or certificate of incorporation,Wrong document,2025-10-06 09:07,Yes,2025-10-14 18:47,6.4,D-05503
+R-0347,AP-1835,APN-0762,3,1,D-05496,MOA,Memorandum and articles of association,Wrong document,2025-10-06 09:07,Yes,2025-10-14 18:47,6.4,D-05504
+R-0348,AP-2191,APN-0915,1,1,D-05610,TL,Trade license or certificate of incorporation,Unreadable,2025-10-06 09:22,Yes,2025-10-08 21:16,2.5,D-05616
+R-0349,AP-2191,APN-0915,2,2,D-05616,TL,Trade license or certificate of incorporation,Pages missing,2025-10-09 10:13,Yes,2025-10-14 10:41,3.0,D-05617
+R-0350,AP-1915,APN-0865,1,1,D-05623,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-10-06 10:02,Yes,2025-10-08 19:26,2.4,D-05624
+R-0351,AP-2069,APN-0884,1,1,D-05654,CGS,Certificate of good standing,Unreadable,2025-10-06 13:42,Yes,2025-10-13 13:39,5.0,D-05655
+R-0352,AP-2181,APN-0914,1,1,D-05673,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-10-06 14:29,Yes,2025-10-08 20:57,2.3,D-05675
+R-0353,AP-2181,APN-0914,2,2,D-05675,ADR,Proof of business address: tenancy contract or utility bill,Pages missing,2025-10-09 08:32,Yes,2025-10-15 07:56,4.0,D-05676
+R-0354,AP-1897,APN-0824,1,1,D-05790,RES,Board resolution or power of attorney for the account,Unreadable,2025-10-08 13:30,Yes,2025-10-10 07:00,1.7,D-05794
+R-0355,AP-1718,APN-0816,1,1,D-05809,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-10-09 09:56,Yes,2025-10-15 19:26,4.4,D-05815
+R-0356,AP-1580,APN-0815,1,1,D-05834,BNK,Bank statements for six months,Issued too long ago,2025-10-09 09:39,Yes,2025-10-10 19:56,1.4,D-05837
+R-0357,AP-1865,APN-0850,1,1,D-05867,TL,Trade license or certificate of incorporation,Unreadable,2025-10-09 16:15,Yes,2025-10-13 09:25,1.7,D-05874
+R-0358,AP-1964,APN-0940,1,1,D-05912,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-10 09:48,Yes,2025-10-14 10:12,2.0,D-05914
+R-0359,AP-1964,APN-0940,2,1,D-05910,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-10 09:48,Yes,2025-10-14 10:12,2.0,D-05915
+R-0360,AP-1986,APN-0908,1,1,D-05922,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-10 14:11,Yes,2025-10-14 11:32,1.9,D-05927
+R-0361,AP-1986,APN-0908,2,1,D-05920,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-10-10 14:11,Yes,2025-10-14 11:32,1.9,D-05928
+R-0362,AP-1703,APN-0776,1,1,D-05945,BNK,Bank statements for six months,Unreadable,2025-10-10 14:29,Yes,2025-10-13 12:40,0.9,D-05951
+R-0363,AP-1703,APN-0776,2,2,D-05951,BNK,Bank statements for six months,Wrong document,2025-10-13 17:02,Yes,2025-10-14 22:42,1.2,D-05952
+R-0364,AP-1804,APN-0800,1,1,D-05960,MOA,Memorandum and articles of association,Unreadable,2025-10-13 08:10,Yes,2025-10-15 11:15,2.1,D-05965
+R-0365,AP-1804,APN-0800,2,1,D-05963,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-10-13 08:10,Yes,2025-10-15 11:15,2.1,D-05966
+R-0366,AP-2072,APN-0949,1,1,D-06014,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-13 08:29,Yes,2025-10-16 09:42,3.1,D-06018
+R-0367,AP-2267,APN-0970,1,1,D-06052,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-13 09:18,Yes,2025-10-14 13:51,1.2,D-06053
+R-0368,AP-2056,APN-0858,1,1,D-06059,BNK,Bank statements for six months,Issued too long ago,2025-10-13 10:14,Yes,2025-10-15 09:09,2.0,D-06065
+R-0369,AP-2056,APN-0858,2,1,D-06055,MOA,Memorandum and articles of association,Wrong document,2025-10-13 10:14,Yes,2025-10-15 09:09,2.0,D-06066
+R-0370,AP-2056,APN-0858,3,1,D-06058,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-10-13 10:14,Yes,2025-10-15 09:09,2.0,D-06067
+R-0371,AP-2019,APN-0863,1,1,D-06072,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-10-13 09:27,Yes,2025-10-15 12:58,2.1,D-06075
+R-0372,AP-2019,APN-0863,2,1,D-06071,RES,Board resolution or power of attorney for the account,Unreadable,2025-10-13 09:27,Yes,2025-10-15 12:58,2.1,D-06076
+R-0373,AP-1632,APN-0746,1,1,D-06109,RES,Board resolution or power of attorney for the account,Unreadable,2025-10-13 08:14,Yes,2025-10-15 09:57,2.1,D-06113
+R-0374,AP-1632,APN-0746,2,1,D-06112,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-13 08:14,Yes,2025-10-15 09:57,2.1,D-06114
+R-0375,AP-2074,APN-0964,1,1,D-06150,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-10-13 12:12,Yes,2025-10-16 10:21,2.9,D-06152
+R-0376,AP-1781,APN-0738,1,1,D-06193,BNK,Bank statements for six months,Wrong document,2025-10-14 10:20,Yes,2025-10-16 09:18,2.0,D-06199
+R-0377,AP-1781,APN-0738,2,1,D-06196,AML,Anti-money laundering policy,Unreadable,2025-10-14 10:20,Yes,2025-10-16 09:18,2.0,D-06200
+R-0378,AP-1781,APN-0738,3,1,D-06197,FIN,Audited financial statements,Unreadable,2025-10-14 10:20,Yes,2025-10-16 09:18,2.0,D-06201
+R-0379,AP-1940,APN-0895,1,1,D-06206,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-10-14 10:21,Yes,2025-10-16 13:58,2.2,D-06210
+R-0380,AP-1940,APN-0895,2,1,D-06205,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-14 10:21,Yes,2025-10-16 13:58,2.2,D-06211
+R-0381,AP-1908,APN-0838,1,1,D-06229,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-14 14:25,Yes,2025-10-17 07:37,2.7,D-06232
+R-0382,AP-1908,APN-0838,2,1,D-06231,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-10-14 14:25,Yes,2025-10-17 07:37,2.7,D-06233
+R-0383,AP-1951,APN-0924,1,1,D-06270,SHR,Register of shareholders or ownership chart,Unreadable,2025-10-15 12:42,Yes,2025-10-17 09:24,1.9,D-06274
+R-0384,AP-1927,APN-0875,1,1,D-06284,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-16 09:08,No,,,
+R-0385,AP-1927,APN-0875,2,1,D-06283,SHR,Register of shareholders or ownership chart,Unreadable,2025-10-16 09:08,No,,,
+R-0386,AP-2042,APN-0962,1,1,D-06305,ADR,Proof of business address: tenancy contract or utility bill,Issued too long ago,2025-10-16 13:02,Yes,2025-10-21 09:45,2.9,D-06311
+R-0387,AP-1877,APN-0876,1,1,D-06312,TL,Trade license or certificate of incorporation,Wrong document,2025-10-16 12:16,Yes,2025-10-22 12:26,4.0,D-06318
+R-0388,AP-2164,APN-0913,1,1,D-06354,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-17 16:23,Yes,2025-10-22 11:47,2.8,D-06356
+R-0389,AP-2164,APN-0913,2,2,D-06356,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-10-22 15:23,Yes,2025-10-23 14:27,1.0,D-06357
+R-0390,AP-2103,APN-0985,1,1,D-06358,TL,Trade license or certificate of incorporation,Expired,2025-10-17 17:16,Yes,2025-10-17 19:13,0.1,D-06365
+R-0391,AP-2146,APN-0983,1,1,D-06372,LIC,License from the financial regulator,Expired,2025-10-17 16:23,Yes,2025-10-21 22:52,2.3,D-06376
+R-0392,AP-2146,APN-0983,2,1,D-06369,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-17 16:23,Yes,2025-10-21 22:52,2.3,D-06377
+R-0393,AP-2146,APN-0983,3,1,D-06371,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-10-17 16:23,Yes,2025-10-21 22:52,2.3,D-06378
+R-0394,AP-2286,APN-0968,1,1,D-06424,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-10-20 09:18,No,,,
+R-0395,AP-1919,APN-0920,1,1,D-06432,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-20 09:00,Yes,2025-10-29 11:41,7.1,D-06436
+R-0396,AP-1828,APN-0811,1,1,D-06482,AML,Anti-money laundering policy,Unreadable,2025-10-20 08:14,Yes,2025-10-23 17:03,3.4,D-06485
+R-0397,AP-2190,APN-0995,1,1,D-06523,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-10-20 10:27,Yes,2025-10-22 07:43,1.9,D-06524
+R-0398,AP-1323,APN-0587,1,1,D-06535,FIN,Audited financial statements,Unreadable,2025-10-20 09:51,Yes,2025-10-22 08:14,1.9,D-06537
+R-0399,AP-2295,APN-1000,1,1,D-06548,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-10-20 10:54,No,,,
+R-0400,AP-2295,APN-1000,2,1,D-06544,TL,Trade license or certificate of incorporation,Unreadable,2025-10-20 10:54,No,,,
+R-0401,AP-2263,APN-0948,1,1,D-06565,MOA,Memorandum and articles of association,Unreadable,2025-10-21 10:28,Yes,2025-10-28 08:12,4.9,D-06571
+R-0402,AP-2263,APN-0948,2,2,D-06571,MOA,Memorandum and articles of association,Pages missing,2025-10-28 12:01,Yes,2025-10-29 11:05,1.0,D-06572
+R-0403,AP-2165,APN-1002,1,1,D-06578,BNK,Bank statements for six months,Unreadable,2025-10-21 10:24,Yes,2025-10-24 09:10,2.9,D-06580
+R-0404,AP-2276,APN-0996,1,1,D-06610,MOA,Memorandum and articles of association,Wrong document,2025-10-22 09:55,Yes,2025-10-23 14:09,1.2,D-06615
+R-0405,AP-1845,APN-0910,1,1,D-06637,IDO,Passport or Emirates ID of each owner of 25% or more,Wrong document,2025-10-23 08:12,Yes,2025-10-27 09:54,2.1,D-06643
+R-0406,AP-1845,APN-0910,2,1,D-06639,FIN,Audited financial statements,Issued too long ago,2025-10-23 08:12,Yes,2025-10-27 09:54,2.1,D-06644
+R-0407,AP-1845,APN-0910,3,1,D-06634,SHR,Register of shareholders or ownership chart,Issued too long ago,2025-10-23 08:12,Yes,2025-10-27 09:54,2.1,D-06645
+R-0408,AP-2188,APN-0941,1,1,D-06646,TL,Trade license or certificate of incorporation,Unreadable,2025-10-23 10:49,Yes,2025-10-27 12:08,2.1,D-06652
+R-0409,AP-2113,APN-0961,1,1,D-06661,SHR,Register of shareholders or ownership chart,Unreadable,2025-10-24 08:06,Yes,2025-10-27 14:32,1.3,D-06665
+R-0410,AP-2113,APN-0961,2,2,D-06665,SHR,Register of shareholders or ownership chart,Pages missing,2025-10-27 15:55,Yes,2025-10-29 12:09,1.8,D-06666
+R-0411,AP-2273,APN-1007,1,1,D-06672,IDO,Passport or Emirates ID of each owner of 25% or more,Expired,2025-10-24 09:41,Yes,2025-10-28 07:31,1.9,D-06673
+R-0412,AP-2273,APN-1007,2,1,D-06670,RES,Board resolution or power of attorney for the account,Issued too long ago,2025-10-24 09:41,Yes,2025-10-28 07:31,1.9,D-06674
+R-0413,AP-2273,APN-1007,3,1,D-06671,ADR,Proof of business address: tenancy contract or utility bill,Wrong document,2025-10-24 09:41,Yes,2025-10-28 07:31,1.9,D-06675
+R-0414,AP-2273,APN-1007,4,2,D-06674,RES,Board resolution or power of attorney for the account,Unreadable,2025-10-28 11:12,Yes,2025-10-31 08:14,2.9,D-06676
+R-0415,AP-1507,APN-0726,1,1,D-06721,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-10-27 17:11,Yes,2025-10-29 18:04,2.0,D-06723
+R-0416,AP-1507,APN-0726,2,1,D-06722,IDO,Passport or Emirates ID of each owner of 25% or more,Unreadable,2025-10-27 17:11,Yes,2025-10-29 18:04,2.0,D-06724
+R-0417,AP-2281,APN-1006,1,1,D-06785,AML,Anti-money laundering policy,Issued too long ago,2025-11-04 08:27,Yes,2025-11-07 08:30,3.0,D-06788
+R-0418,AP-2294,APN-1012,1,1,D-06789,TL,Trade license or certificate of incorporation,Unreadable,2025-11-04 17:23,Yes,2025-11-06 08:08,1.6,D-06799
+R-0419,AP-2264,APN-0976,1,1,D-06804,ADR,Proof of business address: tenancy contract or utility bill,Unreadable,2025-11-05 14:48,Yes,2025-11-11 15:13,4.0,D-06806
+R-0420,AP-2209,APN-0969,1,1,D-06822,BNK,Bank statements for six months,Name does not match the form,2025-11-10 08:32,Yes,2025-11-11 20:45,1.5,D-06825

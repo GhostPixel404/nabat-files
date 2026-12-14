@@ -1,7 +1,7 @@
 // HTML builders. Every value from a file goes through esc().
 import { DB, FILES, DOCS, pdfUrl, fileUrl } from "./data.js";
 import { esc, show, aed, fmtNum, num } from "./util.js";
-import { CATEGORY, LANES, precheckById, precheck } from "./rules.js";
+import { CATEGORY, LANES, precheckById, precheck, DOC_RULES, REF } from "./rules.js";
 import { CONCEPTS, GROUPS } from "./fields.js";
 import { checkCell, staffCheckBox } from "./checks.js";
 
@@ -54,6 +54,37 @@ export function precheckCard(res, { compact = false } = {}) {
     ${nc.length ? `<details ${compact ? "" : "open"}><summary>Not checked (${nc.length})</summary><ul class="findings">${nc.map(item).join("")}</ul></details>` : ""}
     ${res.owners.length ? `<div class="owner">Next owner(s): <b>${res.owners.map(esc).join(", ")}</b></div>` : ""}
   </div>`;
+}
+
+// ---------- Documents in the register ----------
+const DOC_FLAG_WORDS = {
+  DOC_UNREADABLE: "Unreadable", DOC_EXPIRED: "Expired or under 30 days left", DOC_TOO_OLD: "Issued too long ago",
+  DOC_ADDRESS_OLD: "Too old if a utility bill", DOC_ISSUE_BLANK: "Issue date blank", DOC_LANGUAGE: "No certified translation",
+  DOC_NAME: "Name differs from the application", DOC_NAME_PREFORM: "Name differs from the pre-form", DOC_TYPE_UNKNOWN: "Type not in the policy",
+};
+export function documentsBlock(app, res) {
+  if (!DB.documents) return `<div class="card"><div class="card-title">Documents</div><p>${esc(FILES.H05.problem || "The document register isn't loaded.")} No document rule was checked.</p></div>`;
+  const docs = DB.docsByApp.get(app.application_id) || [];
+  if (!docs.length) return "";
+  const flags = new Map();
+  for (const i of res.items) for (const id of i.docs || []) flags.set(id, [...(flags.get(id) || []), i]);
+  const reqs = DB.docRequests ? DB.docRequestsByApp.get(app.application_id) || [] : [];
+  const nFlagged = docs.filter(d => flags.has(d.document_id)).length;
+  const row = d => {
+    const f = flags.get(d.document_id) || [];
+    const officer = d.check_result ? `${esc(d.check_result)}${d.reason_not_accepted ? `: ${esc(d.reason_not_accepted)}` : ""}` : "—";
+    return `<tr${f.length ? ' class="diffrow"' : ""}><td class="mono">${esc(d.document_id)}</td><td>${esc(DOC_RULES[d.document_code]?.short || d.document_type)}${d.person_name ? ' <span class="muted small">(identity document)</span>' : ""}</td>
+      <td>${f.length ? f.map(i => `${badge(i.category)} <span class="small">${esc(DOC_FLAG_WORDS[i.code] || i.title)}</span>`).join("<br>") : '<span class="muted small">No issue found</span>'}</td>
+      <td class="num">${esc((d.sent_at || "").slice(0, 10) || "—")}</td><td class="num">${esc(d.issue_date || "—")}</td><td class="num">${esc(d.expiry_date || "—")}</td>
+      <td>${esc(d.language || "—")}${d.certified_translation ? ` <span class="muted small">(certified translation: ${esc(d.certified_translation)})</span>` : ""}</td><td>${esc(d.readable || "—")}</td>
+      <td class="small">${officer}</td></tr>`;
+  };
+  return `<div class="card" id="documents"><div class="card-title">Documents in the register (${docs.length})</div>
+    <div class="muted small">${nFlagged ? `${nFlagged} document${nFlagged === 1 ? "" : "s"} flagged by the precheck above.` : "No document flagged by the precheck above."} Identity documents show the type only, not the person's name. The service officer's result is the historical record, shown for reference: the precheck is computed without it.</div>
+    <details ${nFlagged ? "open" : ""}><summary>Show the documents</summary><div class="doc-table-wrap"><table class="t small"><thead><tr><th>Document</th><th>Type</th><th>Precheck</th><th class="num">Sent</th><th class="num">Issued</th><th class="num">Expires</th><th>Language</th><th>Readable</th><th>Service officer's result (historical)</th></tr></thead>
+    <tbody>${docs.map(row).join("")}</tbody></table></div></details>
+    ${reqs.length ? `<p class="small">The historical record shows <b>${reqs.length}</b> further document request${reqs.length === 1 ? "" : "s"}: ${reqs.map(q => `${esc(q.document_id)} (${esc(q.reason)}, round ${esc(q.round)}${q.answered === "Yes" ? ", answered" : ", not answered"})`).join("; ")}.</p>` : `<p class="small">The historical record shows no further document requests for ${esc(app.application_id)}.</p>`}
+    ${references([fileLink("H05", `application_id ${app.application_id}`), reqs.length ? fileLink("H06", `application_id ${app.application_id}`) : "", refLink(REF.d07_3), refLink(REF.d07_3_p3)])}</div>`;
 }
 
 // ---------- Compliance findings (historical) ----------
@@ -151,12 +182,13 @@ export function fullCase(app, opts = {}) {
   return `${caseHeader(app, { onPage: !!opts.withForm })}
     ${precheckCard(res, { compact: true })}
     ${opts.withForm ? `<div id="staff-check-slot">${staffCheckBox(app)}</div>` : ""}
+    ${documentsBlock(app, res)}
     ${findingsBlock(app)}
     ${reviewsBlock(app, opts)}
     <div class="card"><div class="card-title">All recorded details</div>
       <div class="muted small">Grouped by topic. Click a group to open it. Contact details are for drafting applicant messages only.</div>
       ${allDetails(app, { openGroups: opts.openGroups || ["business", "accounts", "countries"] })}</div>
-    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03")]))}`;
+    ${references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03"), DB.documents ? fileLink("H05") : ""]))}`;
 }
 
 // Applicant with a pre-form but no application

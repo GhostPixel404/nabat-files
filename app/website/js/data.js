@@ -11,6 +11,8 @@ export const FILES = {
   H03: { path: "Data/compliance_findings.csv", title: "Compliance findings" },
   H04: { path: "Data/applicant_attributes.csv", title: "Applicant attributes (aggregate use only)" },
   P01: { path: "Data/preapplication_forms.csv", title: "Pre-application forms" },
+  H05: { path: "Data/document_register.csv", title: "Document register", optional: true },
+  H06: { path: "Data/document_requests.csv", title: "Further document requests (evaluation only)", optional: true },
   R01: { path: "Reviews/application_reviews.csv", title: "Staff reviews" },
 };
 export const DOCS = {
@@ -41,7 +43,9 @@ export async function loadAll(onProgress = () => {}) {
   for (const [key, f] of Object.entries(FILES)) {
     if (key === "R01") continue;
     onProgress(`Reading ${f.path}`);
-    csv[key] = parseCSV(await getText(f.path));
+    const t = await getText(f.path, !!f.optional);
+    if (t == null) { f.problem = `Reference unavailable: I couldn't access ${f.path}.`; csv[key] = null; continue; }
+    csv[key] = parseCSV(t);
   }
   onProgress("Reading policy text index");
   const pol = await (await fetch("data/policy_pages.json", { cache: "no-store" })).json();
@@ -69,8 +73,39 @@ export async function loadAll(onProgress = () => {}) {
     if (!DB.findingsByApp.has(f.application_id)) DB.findingsByApp.set(f.application_id, []);
     DB.findingsByApp.get(f.application_id).push(f);
   }
+  // Document register (H05): one row per document sent; joins applications on both IDs.
+  // Its service-officer columns record what happened later: the precheck never reads them (CLAUDE.md §6.3).
+  DB.documents = csv.H05;
+  DB.docsByApp = new Map();
+  DB.docJoinErrors = [];
+  DB.docDuplicates = [];
+  if (csv.H05) {
+    const seen = new Set();
+    for (const d of csv.H05) {
+      if (seen.has(d.document_id)) { DB.docDuplicates.push(d.document_id); continue; }
+      seen.add(d.document_id);
+      const app = DB.appsById.get(d.application_id);
+      if (!app || app.applicant_id !== d.applicant_id) { DB.docJoinErrors.push(d.document_id); continue; }
+      if (!DB.docsByApp.has(d.application_id)) DB.docsByApp.set(d.application_id, []);
+      DB.docsByApp.get(d.application_id).push(d);
+    }
+    for (const list of DB.docsByApp.values()) list.sort((a, b) => a.sent_at.localeCompare(b.sent_at) || a.document_id.localeCompare(b.document_id));
+  }
+  // Further document requests (H06): evaluation only, like compliance findings. Never a precheck input.
+  DB.docRequests = csv.H06;
+  DB.docRequestsByApp = new Map();
+  DB.docRequestJoinErrors = [];
+  if (csv.H06) {
+    const ids = new Map((csv.H05 || []).map(d => [d.document_id, d]));
+    for (const q of csv.H06) {
+      const app = DB.appsById.get(q.application_id), doc = ids.get(q.document_id);
+      if (!app || app.applicant_id !== q.applicant_id || !doc || doc.application_id !== q.application_id) { DB.docRequestJoinErrors.push(q.request_id); continue; }
+      if (!DB.docRequestsByApp.has(q.application_id)) DB.docRequestsByApp.set(q.application_id, []);
+      DB.docRequestsByApp.get(q.application_id).push(q);
+    }
+  }
   DB.policy = pol.chunks;
-  DB.counts = Object.fromEntries(Object.entries(csv).map(([k, v]) => [k, v.length]));
+  DB.counts = Object.fromEntries(Object.entries(csv).map(([k, v]) => [k, v ? v.length : 0]));
   await loadReviews();
   return DB;
 }
