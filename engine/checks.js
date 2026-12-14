@@ -142,7 +142,7 @@ export function staffCheckBox(app, { canSave = canRecord() } = {}) {
       <p class="muted small">Either button adds a review handed to the <b>${esc(owner)}</b>, listing the ${flags.length} finding${flags.length === 1 ? "" : "s"} you checked. It records your check; it doesn't approve or refuse the application. Compliance makes the final decision (${refLink(REF.d07_7)}). Earlier reviews are never changed.</p>
     </form>`;
   return `${top}<div class="pc-sum">${chips}</div>
-    <p>The precheck found <b>${flags.length}</b> item${flags.length === 1 ? "" : "s"} that need${flags.length === 1 ? "s" : ""} a person to look. Check the evidence in the precheck above, then record what you found.</p>
+    <p>The precheck found <b>${flags.length}</b> item${flags.length === 1 ? "" : "s"} that need${flags.length === 1 ? "s" : ""} a person to look. Check the evidence in the precheck findings, then record what you found.</p>
     ${lastLine(last)}${form}</div>`;
 }
 

@@ -63,14 +63,16 @@ const fmtTime = v => {
 const roleOptions = sel => ROLES.map(r => `<option${r === sel ? " selected" : ""}>${esc(r)}</option>`).join("");
 
 // Fills el with the Admin page. For anyone but the admin it shows a short refusal and asks the Cloud for nothing.
+// The page's dark hero, the same panel every page opens with (render.js pageHero, without the numbers).
+const adminHero = lead => `<header class="hero page-hero no-stats"><div class="hero-copy"><p class="hero-eyebrow">Admin · staff accounts and activity</p><h1 class="hero-title">Admin</h1><p class="hero-lead">${lead}</p></div><div class="hero-art" aria-hidden="true"><span class="hero-glow"></span><span class="glass-stack files"><i></i><i></i><i></i></span></div></header>`;
+
 export async function renderAdmin(el, { me = account() } = {}) {
   if (!me?.is_admin) {
-    el.innerHTML = `<h1>Admin</h1><div class="notice">Only the admin can open this page. The staff list and the activity log are kept by Lovable Cloud, whose table rules show them to the admin only.</div>`;
+    el.innerHTML = `${adminHero("Staff accounts and the activity log.")}<div class="notice">Only the admin can open this page. The staff list and the activity log are kept by Lovable Cloud, whose table rules show them to the admin only.</div>`;
     return;
   }
   const state = { staff: [], lastSignIn: new Map(), log: [], total: null, filters: {}, editing: "", caseIgnored: "" };
-  el.innerHTML = `<h1>Admin</h1>
-    <p class="lead">Staff accounts and the activity log. Only you see this page: Lovable Cloud's table rules show the staff list and the log to the admin only, whichever app you use.</p>
+  el.innerHTML = `${adminHero("Staff accounts and the activity log. Only you see this page: Lovable Cloud's table rules show the staff list and the log to the admin only, whichever app you use.")}
     <div class="card" id="staff-card"><div class="card-title">Staff</div>
       <p class="muted small">Only emails on this list can create an account and use Nabat. Each person's name and role are recorded on every review they save. Removing someone stops their access at once; their reviews stay. Ask new staff to open Nabat and choose “Create your account” with the email you added.</p>
       <form class="staff-add" novalidate>

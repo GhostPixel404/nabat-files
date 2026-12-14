@@ -26,28 +26,79 @@ const chatLog = [];  // {who, html}
 const INTRO = `Ask me about an application (for example <b>APN-0018</b>), a specific detail, the applications that need attention, or a policy question.
   I answer only from the files in the Ghaf_Agent folder and show where each answer comes from. A person makes every decision.`;
 const GREETING = `<p>Hi, I'm <b>Nabat</b>, Ghaf Bank's precheck assistant for the onboarding team.</p><p>${INTRO}</p>`;
-const CHIPS = ["Show applications that need attention", "Tell me about APN-0018", "Owner countries and regulator for APN-0018", "Compliance findings for APN-0018", "Fees for APN-0018", "Who can hold a Treasury account?", "Applications incorporated outside the UAE with receipts over AED 5 million", "How many applications met 72 hours?"];
+// The empty conversation's suggestions, grouped by what they ask about (the same questions as before, as tiles).
+const ASK_GROUPS = [
+  { kind: "One application", icon: "file", tone: "", wide: true, qs: ["Tell me about APN-0018", "Owner countries and regulator for APN-0018", "Compliance findings for APN-0018", "Fees for APN-0018"] },
+  { kind: "The worklist", icon: "list", tone: "dark", qs: ["Show applications that need attention", "Applications incorporated outside the UAE with receipts over AED 5 million"] },
+  { kind: "Policy and metrics", icon: "book", tone: "pop", qs: ["Who can hold a Treasury account?", "How many applications met 72 hours?"] },
+];
+const ASK_ICONS = {
+  file: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>`,
+  list: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>`,
+  book: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>`,
+};
 const AVATAR = `<img class="avatar" src="img/logo.svg" width="32" height="32" alt="Nabat">`;
 const SEND_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 
-// ---------- Chat ----------
-function chatPage() {
+// ---------- Files (home) ----------
+// The application files in drawers and the source files (render.js filesHome). The ask box hands the question to Ask Nabat.
+function filesPage() {
+  main().innerHTML = R.filesHome();
+  // "+N / Show 40 more" adds the next files to the same drawer and moves to the first new one.
+  main().querySelectorAll("[data-more]").forEach(btn => btn.addEventListener("click", () => {
+    const rack = document.getElementById("rack-" + btn.dataset.more), end = btn.closest("li");
+    const start = rack.querySelectorAll(":scope > li:not(.rack-end)").length;
+    const next = R.drawerFiles(btn.dataset.more, start);
+    end.insertAdjacentHTML("beforebegin", next.html);
+    if (next.left > 0) btn.innerHTML = next.more; else end.remove();
+    $("#drawer-live").textContent = next.said;
+    const first = rack.children[start];
+    if (!first) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rack.scrollTo({ left: Math.max(0, first.offsetLeft - 30), behavior: reduce ? "auto" : "smooth" });
+    first.querySelector("a")?.focus({ preventScroll: true });
+  }));
+  $("#heroask").addEventListener("submit", e => {
+    e.preventDefault();
+    const q = new FormData(e.currentTarget).get("q").trim();
+    location.hash = "#/ask" + (q ? "?q=" + encodeURIComponent(q) : "");
+  });
+}
+
+// ---------- Ask Nabat (chat) ----------
+function chatPage(params = new URLSearchParams()) {
   main().innerHTML = `<div class="chat">
+    <div class="chat-top" hidden><b>Ask Nabat</b><button type="button" class="btn" id="newchat">New conversation</button></div>
     <div class="chat-log" id="log" aria-live="polite"></div>
-    <div class="composer">
+    <div class="composer" hidden>
       <form class="chat-input" id="chatform"><input id="q" autocomplete="off" placeholder="Ask about an application, a detail, the worklist or a policy" aria-label="Message"><button class="primary send" type="submit" aria-label="Send">${SEND_ICON}</button></form>
       <div class="composer-hint">Answers come only from the files in the Ghaf_Agent folder · ${wordingHelp().on ? `<span title="When Nabat doesn't recognise your wording, Gemini suggests which known question you mean.${wordingHelp().write ? " When Nabat has answered, Gemini may put its facts into a sentence, which Nabat checks against those facts." : ""} The answer always comes from the files.">Wording help: Gemini</span> · ` : ""}Press Enter to send</div>
     </div>
   </div>`;
-  const log = $("#log");
-  const hero = `<div class="chat-hero"><img src="img/logo.svg" width="64" height="64" alt="">
-    <h1>Hi, I'm Nabat</h1>
-    <p class="lead">Ghaf Bank's precheck assistant for the onboarding team. <b>Catch it before compliance.</b></p>
-    <p class="intro">${INTRO}</p>
-    <div class="chips">${CHIPS.map(c => `<button class="chip" type="button" data-q="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;
+  const log = $("#log"), chat = $(".chat"), composer = $(".composer"), top = $(".chat-top");
+  // Empty conversation: the same dark hero as the other pages, with the ask box in it, then the suggestions as tiles.
+  const tile = g => `<section class="tile ${g.tone}${g.wide ? " wide" : ""}"><h2 class="ask-kind">${ASK_ICONS[g.icon]}${esc(g.kind)}</h2>
+    <div class="chips">${g.qs.map(c => `<button class="chip" type="button" data-q="${esc(c)}">${esc(c)}</button>`).join("")}</div></section>`;
+  const hero = `<section class="hero ask-hero chat-hero">
+      <div class="hero-copy">
+        <p class="hero-eyebrow">Ask Nabat · answers only from the Ghaf_Agent files</p>
+        <h1 class="hero-title">Hi, I'm Nabat.</h1>
+        <p class="hero-lead">Ghaf Bank's precheck assistant for the onboarding team. <b>Catch it before compliance.</b></p>
+        <form class="hero-ask" id="askhero"><input name="q" id="askq" autocomplete="off" placeholder="Ask about an application, a detail, the worklist or a policy" aria-label="Message"><button type="submit" class="hero-go" aria-label="Send">${SEND_ICON}</button></form>
+        <p class="ask-note">${INTRO}</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span class="hero-glow"></span>
+        <svg class="hero-swirl" viewBox="0 0 400 300" fill="none" preserveAspectRatio="none"><path d="M-10 230C60 250 90 120 170 140s70 120 140 80 40-150 110-170"/></svg>
+        <span class="glass-stack chat"><i></i><i></i></span></div>
+    </section>
+    <div class="ask-grid">${ASK_GROUPS.map(tile).join("")}</div>`;
   const msg = (m, i) => m.who === "bot" ? `<div class="msg bot"${i == null ? "" : ` data-i="${i}"`}>${AVATAR}<div class="bubble">${m.html}</div></div>` : `<div class="msg user"><div class="bubble">${m.html}</div></div>`;
   const draw = () => {
-    log.innerHTML = chatLog.length ? msg({ who: "bot", html: GREETING }) + chatLog.map((m, i) => msg(m, i)).join("") : hero;
+    const any = chatLog.length > 0;
+    chat.classList.toggle("has-msgs", any);
+    composer.hidden = !any;
+    top.hidden = !any;
+    log.innerHTML = any ? msg({ who: "bot", html: GREETING }) + chatLog.map((m, i) => msg(m, i)).join("") : hero;
     const users = log.querySelectorAll(".msg.user");
     const last = users[users.length - 1];
     log.style.scrollBehavior = "auto";
@@ -69,14 +120,25 @@ function chatPage() {
     if (document.body.contains(log)) draw();
   };
   $("#chatform").addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value; $("#q").value = ""; ask(q); $("#q").focus(); });
+  log.addEventListener("submit", e => {
+    if (e.target.id !== "askhero") return;
+    e.preventDefault();
+    const q = e.target.q.value;
+    if (!q.trim()) return;
+    ask(q); $("#q").focus({ preventScroll: true });
+  });
+  $("#newchat").addEventListener("click", () => { chatLog.length = 0; draw(); $("#askq")?.focus(); });
   log.addEventListener("click", e => {
-    const b = e.target.closest(".chip"); if (b) return ask(b.dataset.q);
+    const b = e.target.closest(".chip"); if (b) { ask(b.dataset.q); $("#q").focus({ preventScroll: true }); return; }
     const x = e.target.closest("[data-exact]");
     const m = x && chatLog[Number(x.closest(".msg")?.dataset.i)];
     if (m) { m.html = exactAnswer(x.dataset.exact); draw(); }
   });
   draw();
-  $("#q").focus();
+  (chatLog.length ? $("#q") : $("#askq")).focus({ preventScroll: true });
+  // A question handed over from the Files page (#/ask?q=…): asked once, then the address loses it so Back doesn't ask again.
+  const handed = params.get("q");
+  if (handed) { history.replaceState(null, "", "#/ask"); ask(handed); }
 }
 
 // ---------- Worklist ----------
@@ -100,12 +162,30 @@ function attentionPage(params) {
   const statuses = [...new Set(all.map(r => r.app.application_status))];
   const flagged = all.filter(r => r.flagged);
   const staffN = k => flagged.filter(r => staffOf(r) === k).length;
-  main().innerHTML = `<h1>Needs attention</h1>
-    <p class="lead">Every application run through the rule-based precheck, grouped by who acts next. Click a number to filter.</p>
-    <div class="kpis">
-      <a class="kpi kpi-fix" href="#/attention?lane=fix"><div class="kpi-n">${flagged.filter(r => r.lanes.has("fix")).length}</div><div>${esc(LANES.fix)}</div><div class="small muted">inconsistencies, missing information, clarifications</div></a>
-      <a class="kpi kpi-approver" href="#/attention?lane=approver"><div class="kpi-n">${flagged.filter(r => r.lanes.has("approver")).length}</div><div>${esc(LANES.approver)}</div><div class="small muted">policy says a person must approve or refer</div></a>
-      <div class="kpi"><div class="kpi-n">${flagged.length} / ${all.length}</div><div>applications with at least one flag</div></div>
+  const catN = k => flagged.filter(r => r.items.some(i => i.category === k)).length;
+  const CAT_TONE = [["HUMAN_REVIEW_REQUIRED", "rev"], ["INCONSISTENCY", "inc"], ["MISSING_INFORMATION", "mis"], ["CLARIFICATION_NEEDED", "clr"]];
+  main().innerHTML = `${R.pageHero({
+      eyebrow: "Worklist · rule-based precheck on every application",
+      title: "Needs attention",
+      lead: "Every application run through the precheck, grouped by who acts next. Click a number or a bar to filter the list.",
+      art: "files",
+      stats: [
+        { n: flagged.filter(r => r.lanes.has("fix")).length, label: esc(LANES.fix), href: "#/attention?lane=fix", dot: "fix" },
+        { n: flagged.filter(r => r.lanes.has("approver")).length, label: esc(LANES.approver), href: "#/attention?lane=approver", dot: "approver" },
+        { n: `${flagged.length}<small> / ${all.length}</small>`, label: "Applications with at least one flag", href: "#/attention" },
+      ],
+    })}
+    <div class="bento">
+      <section class="tile span-7"><div class="tile-head"><h2 class="tile-title">Flagged applications by category</h2><a class="pill-link" href="#/attention">Show all</a></div>
+        <p class="tile-sub">An application with several kinds of flag counts once in each bar. Out of ${flagged.length} flagged.</p>
+        ${R.bars(CAT_TONE.map(([k, tone]) => ({ label: CATEGORY[k].label, n: catN(k), of: flagged.length, tone, dot: tone, href: `#/attention?cat=${k}` })))}</section>
+      <section class="tile pop span-5"><div class="tile-head"><h2 class="tile-title">Staff checks on flagged applications</h2></div>
+        <p class="tile-sub">What a service officer has recorded so far. Compliance still makes the final decision.</p>
+        ${R.bars([
+          { label: OUTCOMES.ready.short, n: staffN("ready"), of: flagged.length, href: "#/attention?staff=ready" },
+          { label: OUTCOMES.clarify.short, n: staffN("clarify"), of: flagged.length, href: "#/attention?staff=clarify" },
+          { label: "Not checked yet", n: staffN("none"), of: flagged.length, href: "#/attention?staff=none" },
+        ])}</section>
     </div>
     <form class="filters" id="wf">
       <label>Lane ${opt("lane", Object.entries(LANES), f.lane)}</label>
@@ -116,7 +196,6 @@ function attentionPage(params) {
       <label>Staff check ${opt("staff", [["none", "Not checked yet"], ["ready", OUTCOMES.ready.short], ["clarify", OUTCOMES.clarify.short]], f.staff)}</label>
       <label class="chk"><input type="checkbox" name="names" value="1" ${f.names ? "checked" : ""}> Show legal names</label>
     </form>
-    <p class="staff-line">Staff checks on flagged applications: <a href="#/attention?staff=ready">${staffN("ready")} ready for Compliance decision</a> · <a href="#/attention?staff=clarify">${staffN("clarify")} need${staffN("clarify") === 1 ? "s" : ""} Compliance clarification</a> · <a href="#/attention?staff=none">${staffN("none")} not checked yet</a></p>
     <p class="count-line"><b>${list.length}</b> application${list.length === 1 ? "" : "s"} shown. Sorted by lane, then status (sent first). No scores: a flag means a person should look.</p>
     ${R.worklistTable(list, { limit: 400, showNames: f.names })}
     ${R.references([R.fileLink("H02"), R.fileLink("P01"), R.fileLink("C01"), R.fileLink("C02"), R.refLink(REF.d07_2_2), R.refLink(REF.d07_2_3), R.refLink(REF.d07_2_4), R.refLink(REF.d07_7)])}`;
@@ -138,12 +217,56 @@ function casePage(id, focusReview) {
     if (only && ACCOUNTS) logCaseOpened(id, "case page");
     return;
   }
-  main().innerHTML = R.fullCase(app, { withForm: true, canWrite: REVIEWS.canWrite, openGroups: ["business", "licence", "accounts", "countries", "sectors", "in", "out"] });
+  main().innerHTML = R.caseDashboard(app, { tab: focusReview ? "reviews" : "findings", canWrite: REVIEWS.canWrite });
   mountStaffCheck(document.getElementById("staff-check-slot"), id, {
     onSaved: (saved, outcome) => { casePage(id); toast(`Staff check saved: ${OUTCOMES[outcome].short}${saved?.review_id ? ` (review ${saved.review_id})` : ""}`); },
   });
+  wireCaseDash(main().querySelector(".case-dash"));
   if (ACCOUNTS) logCaseOpened(id, "case page");
-  if (focusReview) document.getElementById("reviews")?.scrollIntoView({ block: "start" });
+  if (focusReview) document.querySelector(".case-tabs")?.scrollIntoView({ block: "start" });
+}
+
+// The case dashboard's tabs (no hash change: the hash is the router), the "Open all" toggle and the hero shortcuts.
+function wireCaseDash(dash) {
+  if (!dash) return;
+  const tabs = [...dash.querySelectorAll('.case-tabs [role="tab"]')];
+  const bar = dash.querySelector(".case-tabs");
+  const select = (key, focus) => {
+    for (const t of tabs) {
+      const on = t.dataset.tab === key;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+      if (on && focus) t.focus();
+    }
+  };
+  dash.addEventListener("click", e => {
+    const exp = e.target.closest("[data-expand]");
+    if (exp) {
+      const open = exp.getAttribute("aria-pressed") !== "true";
+      exp.closest(".case-panel").querySelectorAll("details.frow").forEach(d => (d.open = open));
+      exp.setAttribute("aria-pressed", open);
+      exp.textContent = open ? "Close all" : "Open all";
+      return;
+    }
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    select(b.dataset.tab, false);
+    if (b.getAttribute("role") === "tab") return;
+    // A hero stat or button: bring the tabs into view, and for "Record a review" put the cursor in the form.
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const target = b.dataset.focus === "review" ? dash.querySelector("#panel-reviews .review-form") || dash.querySelector("#reviews") : bar;
+    target?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    if (b.dataset.focus === "review") dash.querySelector("#panel-reviews .review-form :is(input, select, textarea)")?.focus({ preventScroll: true });
+  });
+  bar.addEventListener("keydown", e => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    select(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
+  });
 }
 
 async function onReviewSubmit(form) {
@@ -198,10 +321,25 @@ function reviewsPage(params) {
   const latest = [...DB.reviewsByApp.values()].map(l => l[0]);
   const open = latest.filter(r => r.review_status !== "Resolved — no further action");
   const mine = role ? open.filter(r => r.next_owner === role) : open;
-  main().innerHTML = `<h1>Reviews and handover</h1>
-    <p class="lead">${REVIEWS.store === "shared"
-      ? `Every review staff record is saved in the shared Lovable Cloud table <b>application_reviews</b>, so the local app, the GitHub site and the Lovable app all show the same reviews.`
-      : `Every review staff record is saved in <b>Reviews/application_reviews.csv</b> (${R.fileLink("R01")}).`} Choose your role to see what has been handed to you.</p>
+  const byOwner = ROLES.map(r => [r, open.filter(x => x.next_owner === r).length]);
+  main().innerHTML = `${R.pageHero({
+      eyebrow: "Reviews and handover · recorded by staff",
+      title: "Reviews and handover",
+      lead: `${REVIEWS.store === "shared"
+        ? `Every review staff record is saved in the shared Lovable Cloud table <b>application_reviews</b>, so the local app, the GitHub site and the Lovable app all show the same reviews.`
+        : `Every review staff record is saved in <b>Reviews/application_reviews.csv</b>.`} Choose your role to see what has been handed to you.`,
+      art: "chat",
+      stats: [
+        { n: open.length, label: "Waiting for someone", href: "#/reviews" },
+        { n: DB.reviews.length, label: "Reviews recorded" },
+        { n: DB.reviewsByApp.size, label: "Applications with a review" },
+      ],
+    })}
+    <div class="bento">
+      <section class="tile span-12"><div class="tile-head"><h2 class="tile-title">Waiting, by next owner</h2>${role ? `<a class="pill-link" href="#/reviews">All roles</a>` : ""}</div>
+        <p class="tile-sub">The latest review on each application that is not resolved. Click a role to see its list.</p>
+        ${R.bars(byOwner.map(([r, n]) => ({ label: r, n, of: Math.max(open.length, 1), href: `#/reviews?role=${encodeURIComponent(r)}` })))}</section>
+    </div>
     <form class="filters" id="rf"><label>My role <select name="role"><option value="">All roles</option>${ROLES.map(r => `<option ${r === role ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label></form>
     <h2>Waiting${role ? ` for ${esc(role)}` : ""} (${mine.length})</h2>
     ${mine.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Application</th><th>Next owner</th><th>Status</th><th>Next action</th><th>Latest note</th><th>From</th><th>Recorded</th></tr></thead><tbody>
@@ -218,14 +356,26 @@ function reviewsPage(params) {
 function policiesPage(params) {
   const q = params.get("q") || "";
   const hits = q ? searchPolicy(q, 8) : [];
-  main().innerHTML = `<h1>Policy library</h1>
-    <p class="lead">The seven Ghaf Bank documents. Search returns word-for-word passages with the page they come from.</p>
-    <form class="filters" id="pf"><label>Search the policies <input name="q" value="${esc(q)}" placeholder="Treasury account"></label><button type="submit" class="primary">Search</button></form>
-    ${q ? (hits.length ? R.policyHits(hits) : `<div class="card">I couldn't find that in the policy documents.</div>`) : ""}
-    <div class="table-wrap"><table class="t"><thead><tr><th>ID</th><th>Document</th><th>Status</th><th>Pages</th></tr></thead><tbody>
-    ${Object.entries(DOCS).map(([id, d]) => { const n = DB.policy.find(c => c.doc === id)?.pages; return `<tr><td>${id}</td><td><a href="${esc(pdfUrl(id))}" target="_blank" rel="noopener">${esc(d.title)}</a></td><td><span class="tag">${esc(d.status)}</span></td><td><div class="doc-pages">${Array.from({ length: n || 0 }, (_, i) => `<a href="${esc(pdfUrl(id, i + 1))}" target="_blank" rel="noopener" aria-label="${esc(id)} page ${i + 1}">${i + 1}</a>`).join("")}</div></td></tr>`; }).join("")}
-    </tbody></table></div>
-    <p class="muted small">Withdrawn (D03) and draft (D04) documents appear in search only when the search mentions them.</p>`;
+  const SEARCH = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`;
+  main().innerHTML = `${R.pageHero({
+      eyebrow: "Policy library · seven Ghaf Bank documents",
+      title: "Policy library",
+      lead: "Search returns word-for-word passages with the page they come from. Withdrawn (D03) and draft (D04) documents appear only when the search mentions them.",
+      art: "papers",
+      extra: `<form class="hero-ask" id="pf" role="search"><input name="q" value="${esc(q)}" placeholder="Search the policies, for example Treasury account" aria-label="Search the policies"><button type="submit" class="hero-go" aria-label="Search">${SEARCH}</button></form>`,
+    })}
+    ${q ? `<h2>${hits.length ? `Passages for “${esc(q)}”` : "No passage found"}</h2>${hits.length ? R.policyHits(hits) : `<div class="card">I couldn't find that in the policy documents.</div>`}` : ""}
+    <h2>Documents</h2>
+    <div class="doc-grid">
+    ${Object.entries(DOCS).map(([id, d]) => {
+      const n = DB.policy.find(c => c.doc === id)?.pages;
+      const dim = /withdrawn|draft/i.test(d.status);
+      return `<section class="tile doc-tile${dim ? " is-dim" : ""}"><div class="doc-top"><span class="doc-id">${id}</span><span class="tag">${esc(d.status)}</span></div>
+        <h3><a href="${esc(pdfUrl(id))}" target="_blank" rel="noopener">${esc(d.title)}</a></h3>
+        <p class="muted small">${n || 0} page${n === 1 ? "" : "s"} · opens the PDF</p>
+        <div class="doc-pages">${Array.from({ length: n || 0 }, (_, i) => `<a href="${esc(pdfUrl(id, i + 1))}" target="_blank" rel="noopener" aria-label="${esc(id)} page ${i + 1}">${i + 1}</a>`).join("")}</div></section>`;
+    }).join("")}
+    </div>`;
   $("#pf").addEventListener("submit", e => { e.preventDefault(); location.hash = "#/policies?q=" + encodeURIComponent(new FormData(e.currentTarget).get("q")); });
 }
 
@@ -258,11 +408,15 @@ function metricsPage() {
       x.n++; if (r.flagged) x.flagged++; if (r.app.outcome === "Account opened") x.opened++;
       g.set(v, x);
     }
-    return `<h3>${esc(a)}</h3><table class="t small"><thead><tr><th>Group</th><th>Applications</th><th>Flag rate</th><th>Account opened rate (historical)</th></tr></thead><tbody>
-      ${[...g.entries()].sort().map(([v, x]) => x.n < MIN ? `<tr><td>${esc(v)}</td><td colspan="3" class="muted">fewer than ${MIN} applications — suppressed</td></tr>` : `<tr><td>${esc(v)}</td><td class="num">${x.n}</td><td class="num">${pct(x.flagged, x.n)}</td><td class="num">${pct(x.opened, x.n)}</td></tr>`).join("")}</tbody></table>`;
+    return `<div class="fair-item"><h3>${esc(a)}</h3><table class="t small"><thead><tr><th>Group</th><th>Applications</th><th>Flag rate</th><th>Account opened rate (historical)</th></tr></thead><tbody>
+      ${[...g.entries()].sort().map(([v, x]) => x.n < MIN ? `<tr><td>${esc(v)}</td><td colspan="3" class="muted">fewer than ${MIN} applications — suppressed</td></tr>` : `<tr><td>${esc(v)}</td><td class="num">${x.n}</td><td class="num">${pct(x.flagged, x.n)}</td><td class="num">${pct(x.opened, x.n)}</td></tr>`).join("")}</tbody></table></div>`;
   }).join("");
-  main().innerHTML = `<h1>Metrics</h1>
-    <p class="lead">Historical results from the exports, the retrospective catch rate and an aggregate fairness check. Filters, numerators and denominators are stated with each figure.</p>
+  main().innerHTML = `${R.pageHero({
+      eyebrow: "Metrics · historical exports",
+      title: "Metrics",
+      lead: "Historical results from the exports, the retrospective catch rate and an aggregate fairness check. Filters, numerators and denominators are stated with each figure.",
+      art: "bars",
+    })}
     <div class="kpis">
       <div class="kpi"><div class="kpi-n">${pct(m72.cy, m72.c)}</div><div>72 hours met from a complete file</div><div class="small muted">${m72.cy} of ${m72.c} with a recorded value (historical)</div></div>
       <div class="kpi"><div class="kpi-n">${pct(m72.fy, m72.f)}</div><div>72 hours met from first sent</div><div class="small muted">${m72.fy} of ${m72.f} with a recorded value (historical)</div></div>
@@ -270,16 +424,21 @@ function metricsPage() {
       <a class="kpi kpi-fix" href="#/attention"><div class="kpi-n">${flaggedSet.size} / ${all.length}</div><div>Applications flagged by the precheck</div><div class="small muted">at least one flag; opens the worklist</div></a>
     </div>
     ${statsAnswer("how many applications 72 hours findings flags") || ""}
-    <div class="card"><div class="card-title">Catch rate — retrospective</div>
-      <p>Of the <b>${fa.size}</b> applications where Compliance recorded a finding, the rule-based precheck flags <b>${caught}</b> (${pct(caught, fa.size)}). It also flags <b>${extra}</b> sent applications with no recorded finding (some are policy routing, such as higher-risk sectors, which are not "findings").</p>
-      <table class="t small"><thead><tr><th>Finding type (historical)</th><th>Applications</th><th>Flagged by the precheck</th></tr></thead><tbody>
-      ${[...byType.entries()].sort((a, b) => b[1].apps.size - a[1].apps.size).map(([t, x]) => `<tr><td>${esc(t)}</td><td class="num">${x.apps.size}</td><td class="num">${x.caught.size} (${pct(x.caught.size, x.apps.size)})</td></tr>`).join("")}</tbody></table>
-      <p class="muted small">Retrospective: the checks were designed with knowledge of this data, so this is not an independent accuracy rate. The precheck itself never reads the findings. <a href="#/evidence">Breakdown by related check, and the live tests</a></p>
-      ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02")])}</div>
+    <div class="bento">
+      <section class="tile dark span-5"><h2 class="tile-title">Catch rate — retrospective</h2>
+        <p class="tile-big">${caught} of ${fa.size}</p>
+        <p class="muted">applications where Compliance recorded a finding are flagged by the rule-based precheck (${pct(caught, fa.size)}). It also flags <b>${extra}</b> sent applications with no recorded finding (some are policy routing, such as higher-risk sectors, which are not "findings").</p>
+        <p class="muted small">Retrospective: the checks were designed with knowledge of this data, so this is not an independent accuracy rate. The precheck itself never reads the findings.</p>
+        <a class="pill-link" href="#/evidence">Breakdown and live tests</a></section>
+      <section class="tile span-7"><div class="tile-head"><h2 class="tile-title">By finding type (historical)</h2></div>
+        <p class="tile-sub">Applications with that finding type, and how many the precheck flags.</p>
+        ${R.bars([...byType.entries()].sort((a, b) => b[1].apps.size - a[1].apps.size).map(([t, x]) => ({ label: t, n: x.caught.size, of: x.apps.size, shown: `${x.caught.size} / ${x.apps.size}`, note: pct(x.caught.size, x.apps.size) })))}
+        ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02")])}</section>
+    </div>
     ${docCatchCard()}
     <div class="card"><div class="card-title">Fairness check — aggregate only</div>
       <p class="muted small">Applications with submitted data (${withData.length}). Groups under ${MIN} are suppressed (an app setting, not a bank rule). Differences are observations for review, not causes. Attributes are never shown for one applicant.</p>
-      ${fair}${R.references([R.fileLink("H04")])}</div>`;
+      <div class="fair-grid">${fair}</div>${R.references([R.fileLink("H04")])}</div>`;
 }
 
 // ---------- Tests and evidence (the page itself is in evidence.js, shared with the Lovable app) ----------
@@ -289,8 +448,13 @@ function evidencePage() {
 
 // ---------- About ----------
 function aboutPage() {
-  main().innerHTML = `<h1>About this app</h1>
-    <p class="lead">What Nabat reads, what it never reads, and where its limits are.</p>
+  main().innerHTML = `${R.pageHero({
+      eyebrow: "About · rule-based, no paid service",
+      title: "About this app",
+      lead: "What Nabat reads, what it never reads, and where its limits are. Ghaf Bank is a fictional teaching bank and every record is synthetic.",
+      art: "papers",
+      pills: `<span>16 source files</span><span>Same input, same answer</span><span>A person makes every decision</span>`,
+    })}
     <div class="card"><p>Nabat is a rule-based precheck assistant for Ghaf Bank's onboarding team: “Catch it before compliance.” It uses <b>no AI model and no paid service</b>.
     Every answer is built from the files below; policy answers are word-for-word passages from the PDFs. Ghaf Bank is a fictional teaching bank and all records are synthetic.</p>
     <table class="t"><thead><tr><th>ID</th><th>File</th><th>Rows</th><th>Used for</th></tr></thead><tbody>
@@ -312,19 +476,37 @@ function aboutPage() {
 }
 
 // ---------- Router ----------
+// A new page opens at the top with a short fade. When only the filters change (same page, new ?query), the page
+// keeps its scroll position and the control staff just used keeps the focus, so the list updates in place.
+let lastPage = null;
 function route() {
   const [path, qs] = location.hash.replace(/^#/, "").split("?");
-  const params = new URLSearchParams(qs || "");
   const seg = (path || "/").split("/").filter(Boolean);
+  const page = seg.slice(0, 2).join("/");
+  const same = page === lastPage;
+  lastPage = page;
+  const a = document.activeElement, form = a?.closest?.("form[id]");
+  const keep = same ? { y: window.scrollY, focus: a?.name && form ? `#${form.id} [name="${a.name}"]` : null } : null;
+  main().classList.toggle("in-place", !!keep);   // no entrance animations when the page only updates
+  showPage(seg, new URLSearchParams(qs || ""), !keep);
+  if (keep) {
+    window.scrollTo({ top: keep.y, behavior: "instant" });
+    if (keep.focus) document.querySelector(keep.focus)?.focus({ preventScroll: true });
+  }
+}
+function showPage(seg, params, fresh) {
   document.querySelectorAll("nav a").forEach(a => {
     const on = a.getAttribute("href") === "#/" + (seg[0] || "");
     a.classList.toggle("active", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.body.dataset.page = seg[0] || "chat";
-  window.scrollTo(0, 0);
-  const m = main(); m.style.animation = "none"; void m.offsetWidth; m.style.animation = "";
-  if (!seg.length) return chatPage();
+  document.body.dataset.page = seg[0] || "files";
+  if (fresh) {
+    window.scrollTo(0, 0);
+    const m = main(); m.style.animation = "none"; void m.offsetWidth; m.style.animation = "";
+  }
+  if (!seg.length) return filesPage();
+  if (seg[0] === "ask") return chatPage(params);
   if (seg[0] === "attention") return attentionPage(params);
   if (seg[0] === "case" && seg[1]) return casePage(decodeURIComponent(seg[1]).toUpperCase(), seg[2] === "review");
   if (seg[0] === "reviews") return reviewsPage(params);
@@ -333,7 +515,7 @@ function route() {
   if (seg[0] === "evidence") return evidencePage();
   if (seg[0] === "about") return aboutPage();
   if (seg[0] === "admin") return renderAdmin(main());
-  main().innerHTML = `<p>Page not found. <a href="#/">Back to chat</a></p>`;
+  main().innerHTML = `<p>Page not found. <a href="#/">Back to Files</a></p>`;
 }
 
 function toast(msg, kind = "ok") {
@@ -358,26 +540,255 @@ $("#jump").addEventListener("submit", e => {
 });
 $(".skip").addEventListener("click", e => { e.preventDefault(); main().focus(); });
 
+// ---------- Landing page (before sign-in) ----------
+// Fixed words only: no case data is shown before sign-in. The sign-in form sits in the hero; buttons scroll within the page
+// (no #anchors, because the address's # is the app's router).
+// Dunes at the foot of the landing hero: far ridges lit by the beams, a dark middle dune, and a front dune in the
+// page colour so the hero flows into the page below. Decorative only.
+const DUNE_RIDGES = [
+  "M0 170C150 130 300 100 450 118c110 13 190 50 310 42 140-10 250-68 390-70 120-2 210 30 290 42",
+  "M0 232c120-27 250-50 380-40 120 9 190 40 320 34 140-7 230-54 380-50 130 4 240 38 360 30",
+  "M0 282c220-24 420-36 620-20 140 11 260 22 420 8 150-13 280-16 400-4",
+];
+const DUNE_SCENE = `<svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+  <defs><linearGradient id="dune-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9d3a6" stop-opacity=".2"/><stop offset="1" stop-color="#e9d3a6" stop-opacity=".03"/></linearGradient>
+  <linearGradient id="dune-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2a22"/><stop offset="1" stop-color="#0b120e"/></linearGradient>
+  <linearGradient id="dune-rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f1dfb6" stop-opacity=".05"/><stop offset=".55" stop-color="#f1dfb6" stop-opacity=".55"/><stop offset="1" stop-color="#f1dfb6" stop-opacity=".12"/></linearGradient></defs>
+  <path d="${DUNE_RIDGES[0]}V300H0Z" fill="url(#dune-far)"/><path d="${DUNE_RIDGES[0]}" fill="none" stroke="url(#dune-rim)" stroke-width="1.2"/>
+  <path d="${DUNE_RIDGES[1]}V300H0Z" fill="url(#dune-mid)"/><path d="${DUNE_RIDGES[1]}" fill="none" stroke="url(#dune-rim)" stroke-width="1.4"/>
+  <path class="dune-front" d="${DUNE_RIDGES[2]}V300H0Z"/><path d="${DUNE_RIDGES[2]}" fill="none" stroke="url(#dune-rim)" stroke-width="1"/>
+</svg>`;
+const LANDING = () => `
+  <header class="land-top">
+    <div class="land-brand"><img src="img/logo.svg" width="34" height="34" alt=""><b>Nabat</b><span>Ghaf Bank · onboarding precheck</span></div>
+    <div class="land-links"><button type="button" data-scroll="land-checks">What it catches</button><button type="button" data-scroll="land-how">How it works</button><button type="button" data-scroll="land-limits">What it never does</button></div>
+    <button type="button" class="btn primary" data-signin>Sign in</button>
+  </header>
+  <section class="land-hero" id="land-top">
+    <canvas class="land-beams" aria-hidden="true"></canvas>
+    <div class="land-copy">
+      <p class="land-eyebrow">Internal tool for Ghaf Bank's onboarding team</p>
+      <h1 class="land-title">Catch it <em>before</em> compliance.</h1>
+      <p class="land-lead">Nabat prechecks every application file against Ghaf Bank's policy documents and shows what needs a person: the evidence, the rule and who acts next. People make every decision.</p>
+      <div class="land-ctas"><button type="button" class="btn primary" data-signin>Sign in to start</button><button type="button" class="btn ghost" data-scroll="land-checks">See what it catches</button></div>
+      <ul class="land-proof"><li><b>6</b><span>kinds of issue it looks for</span></li><li><b>16</b><span>source files, and nothing else</span></li><li><b>0</b><span>decisions made by Nabat</span></li></ul>
+    </div>
+    <div class="signin-slot"></div>
+    <div class="land-dunes" aria-hidden="true">${DUNE_SCENE}</div>
+    <button class="land-motion" type="button" hidden aria-pressed="false" aria-label="Pause the moving light" title="Pause the moving light">
+      <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1"/><rect x="9.4" y="3" width="2.6" height="10" rx="1"/></svg>
+      <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6c0 .5.6.8 1 .5l7-4.8c.4-.3.4-.8 0-1L6 2.7c-.4-.3-1 0-1 .5z"/></svg>
+    </button>
+  </section>
+
+  <section class="land-sec" id="land-checks">
+    <p class="land-kicker">What it catches</p>
+    <h2 class="land-h">Six things to sort out before a file reaches Compliance.</h2>
+    <p class="land-sub">Every finding shows the evidence as field and value, the rule with its document and page, and the person who acts next.</p>
+    <div class="land-bento">
+      <div class="tile c2" data-n="01"><span class="land-tag" style="--d:var(--c-inc-d)">Inconsistency</span><h3>Eligibility conflicts</h3><p>Country of incorporation, owner countries and industry, compared with the country and industry lists.</p></div>
+      <div class="tile c2" data-n="02"><span class="land-tag" style="--d:var(--c-clr-d)">Clarification needed</span><h3>Inconsistent declarations</h3><p>The pre-application form beside the submitted application. A recorded difference to confirm, never an accusation.</p></div>
+      <div class="tile pop c2" data-n="03"><span class="land-tag" style="--d:var(--pop-ink)">Payment arithmetic</span><p class="land-formula">count × average <span>≠</span> monthly</p><h3>Figures that don't add up</h3><p>Flagged only when the gap is bigger than rounding the average can explain.</p></div>
+      <div class="tile c3" data-n="04"><span class="land-tag" style="--d:var(--c-mis-d)">Missing information</span><h3>Blank fields that apply</h3><p>An applicable question left empty in the form version the applicant used. A question that version never asked stays “Not checked”.</p></div>
+      <div class="tile dark c3" data-n="05"><span class="land-tag" style="--d:var(--c-rev-d)">Human review required</span><div class="land-mini"><span>Higher-risk industry</span><span>Kuwait-incorporated</span><span>Group D connection</span></div><h3>Items that need senior approval</h3><p>Policy gives these to a compliance or senior compliance officer, so Nabat routes them to the approver lane.</p></div>
+      <div class="tile c6" data-n="06"><span class="land-tag" style="--d:var(--c-inf-d)">Not checked</span><div class="land-mini"><span>Complete pages</span><span>Right document type</span><span>Signatures</span><span>Document contents</span><span>Ownership completeness</span></div><h3>Checks the files can't support</h3><p>The document pages aren't in the files, so these stay “Not checked”. Not checked is never a pass.</p></div>
+    </div>
+  </section>
+
+  <section class="land-sec" id="land-how">
+    <p class="land-kicker">How it works</p>
+    <h2 class="land-h">A preliminary review in three steps.</h2>
+    <p class="land-sub">The same rules give the same answer every time, and every answer links to the file it came from.</p>
+    <div class="land-steps">
+      <ol class="steps">
+        <li><b>Open a file</b><span>Every application stands in a drawer, sorted by who acts next. Or type an application ID, or ask Nabat in plain words.</span></li>
+        <li><b>Read the preliminary review</b><span>Each finding names what needs attention, the evidence, the rule and the next owner, with the checks it couldn't run listed too.</span></li>
+        <li><b>A person decides</b><span>A service officer records a staff check and Compliance makes the final decision. Nabat prepares; it never decides.</span></li>
+      </ol>
+      <div class="example" aria-label="Example finding layout">
+        <div class="example-top"><b>Preliminary review</b><span>Example layout · field names, not a real case</span></div>
+        <div class="finding-x"><span class="badge b-inconsistency">Inconsistency</span><b>Declared monthly receipts don't add up</b>
+          <div class="ev"><span class="evl">payments_received_per_month × average_payment_received_aed</span><span class="evv">≠ value_received_per_month_aed</span></div>
+          <div class="rule">Rule: payment arithmetic, beyond rounding of the average</div><div class="next">Next: <b>confirm the figures</b> — relationship manager</div></div>
+        <div class="finding-x"><span class="badge b-human_review_required">Human review required</span><b>An owner country is in Group D</b>
+          <div class="ev"><span class="evl">owner_countries</span><span class="evv">a Group D country on the country list</span></div>
+          <div class="rule">Rule: Eligibility and document policy, §2.2</div><div class="next">Next: <b>referral to Compliance</b> — compliance officer</div></div>
+        <div class="example-foot">A flag means a person should look. There are no scores.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="land-band" id="land-limits">
+    <h2 class="land-h">People decide.<br>Nabat prepares.</h2>
+    <ul>
+      <li>Never accepts or refuses an applicant</li>
+      <li>Never clears a flag or marks a file complete</li>
+      <li>Never sends a message to an applicant</li>
+      <li class="yes">Shows the evidence, the rule and who acts next</li>
+      <li class="yes">Says “Not checked” when the files can't tell</li>
+    </ul>
+  </section>
+  <footer class="land-foot"><div class="land-brand"><img src="img/logo.svg" width="28" height="28" alt=""><b>Nabat</b></div>
+    <span>Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</span>
+    <button type="button" class="btn primary" data-signin>Sign in</button></footer>`;
+const SPARK_ICON = `<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.4 5 11.4 12 12-7 .6-11.4 5.6-12 12-.6-6.4-5-11.4-12-12 7-.6 11.4-5.6 12-12Z"/></svg>`;
+
+// The landing page, built once; each sign-in screen goes into its slot.
+function landingSlot() {
+  document.body.classList.add("signed-out");
+  let wrap = document.querySelector(".signin.landing");
+  if (!wrap) {
+    document.querySelector(".signin")?.remove();
+    wrap = document.createElement("div");
+    wrap.className = "signin landing";
+    wrap.innerHTML = LANDING();
+    document.body.appendChild(wrap);
+    landingMotion(wrap);
+    wrap.addEventListener("click", e => {
+      const to = e.target.closest("[data-scroll]")?.dataset.scroll;
+      if (to) return document.getElementById(to)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (e.target.closest("[data-signin]")) {
+        const card = wrap.querySelector(".signin-card");
+        card?.scrollIntoView({ behavior: "smooth", block: "center" });
+        card?.querySelector("input")?.focus({ preventScroll: true });
+      }
+    });
+  }
+  return wrap.querySelector(".signin-slot");
+}
+
+// The landing's light beams: wide bands of warm light across a night sky, drawn by a small WebGL shader written for
+// Nabat. Pulses of light travel down each band, the bands drift slowly sideways and the glow breathes. The light is
+// kept calmer behind the text on the left so it stays readable. It pauses when the hero is off screen, the tab is
+// hidden or staff press the pause button (remembered on this computer), draws one still frame for people who ask for
+// reduced motion, and falls back to a still CSS picture without WebGL. The top bar turns light once it leaves the hero.
+const BEAM_VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+const BEAM_FRAG = `precision highp float;
+uniform vec2 uR; uniform float uT; uniform vec4 uC;   // uC: the text block, in pixels (left, bottom, right, top)
+float hash(vec2 p){ p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5 * uR) / uR.y;
+  const float A = .8;
+  vec2 p = vec2(uv.x * cos(A) - uv.y * sin(A), uv.x * sin(A) + uv.y * cos(A));
+  float x = p.x * 1.3 + .42 + uT * .012;
+  float id = floor(x), f = fract(x);
+  float s = hash(vec2(id, 3.7));
+  float plane = pow(f, 1.6 + 1.4 * s);
+  float crease = smoothstep(0., .01, f) * (1. - smoothstep(.99, 1., f));
+  float along = p.y * (.8 + .5 * s) - uT * (.085 + .07 * s) + s * 9.;
+  float wash = noise(vec2(along * 1.4, id * 2.3)) * .7 + noise(vec2(along * 3.4 - uT * .04, id * 5.1)) * .3;
+  wash = smoothstep(.2, .95, wash);
+  float sweep = fract(along * .38 + s * 3.);
+  float pulse = smoothstep(0., .14, sweep) * (1. - smoothstep(.14, .55, sweep));
+  float light = wash * (.72 + .55 * pulse) + .45 * pulse * pulse;
+  light *= .86 + .14 * sin(uT * .45 + s * 6.28);
+  float glow = smoothstep(1.35, .1, length(uv - vec2(.3, .28)));
+  vec3 bg = vec3(.026, .043, .034);
+  vec3 tint = vec3(.97, .9, .76);
+  vec2 q = gl_FragCoord.xy;
+  float dist = length(max(vec2(max(uC.x - q.x, q.x - uC.z), max(uC.y - q.y, q.y - uC.w)), 0.));
+  float calm = mix(.3, 1., smoothstep(0., .14 * uR.y, dist));
+  vec3 col = bg + tint * plane * crease * light * (.1 + .5 * glow) * calm + tint * .04 * glow;
+  col += (hash(gl_FragCoord.xy + fract(uT * 7.) * 91.) - .5) * .05;
+  gl_FragColor = vec4(col, 1.);
+}`;
+function lightBeams(canvas) {
+  const hero = canvas.closest(".land-hero");
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
+  const fail = () => hero?.classList.add("no-gl");
+  if (!gl) return fail();
+  const shader = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null; };
+  const vs = shader(gl.VERTEX_SHADER, BEAM_VERT), fs = shader(gl.FRAGMENT_SHADER, BEAM_FRAG);
+  if (!vs || !fs) return fail();
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return fail();
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "a");
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const uR = gl.getUniformLocation(prog, "uR"), uT = gl.getUniformLocation(prog, "uT"), uC = gl.getUniformLocation(prog, "uC");
+  const copy = hero?.querySelector(".land-copy");
+  let boxDirty = true;
+  if (copy && "ResizeObserver" in window) new ResizeObserver(() => { boxDirty = true; }).observe(copy);
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const KEY = "nabat-landing-motion";
+  let paused = false;
+  try { paused = localStorage.getItem(KEY) === "paused"; } catch {}
+  let raf = 0, onScreen = true, shown = 0, last = 0;   // shown: seconds of motion so far, so a pause holds the picture
+  const draw = now => {
+    const scale = Math.min(window.devicePixelRatio || 1, 1.5) * 0.8;
+    const w = Math.max(1, Math.round(canvas.clientWidth * scale)), h = Math.max(1, Math.round(canvas.clientHeight * scale));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); boxDirty = true; }
+    gl.uniform2f(uR, w, h);
+    if (boxDirty) {   // keep the light calm behind the heading and text, wherever the layout puts them
+      boxDirty = false;
+      const c = canvas.getBoundingClientRect(), r = copy ? copy.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
+      const sx = w / (c.width || 1), sy = h / (c.height || 1);
+      gl.uniform4f(uC, (r.left - c.left) * sx, h - (r.bottom - c.top) * sy, (r.right - c.left) * sx, h - (r.top - c.top) * sy);
+    }
+    gl.uniform1f(uT, still ? 14 : 14 + shown);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const loop = now => {
+    raf = 0;
+    if (!canvas.isConnected) return;
+    if (last && !paused) shown += Math.min(now - last, 100) / 1000;
+    last = now;
+    draw(now);
+    if (!still && !paused && onScreen && !document.hidden) raf = requestAnimationFrame(loop);
+    else last = 0;
+  };
+  const kick = () => { if (!raf && canvas.isConnected) raf = requestAnimationFrame(loop); };
+  if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) kick(); }).observe(canvas);
+  document.addEventListener("visibilitychange", kick);
+  window.addEventListener("resize", kick);
+  const btn = hero?.querySelector(".land-motion");
+  if (btn && !still) {
+    const label = () => {
+      const text = paused ? "Play the moving light" : "Pause the moving light";
+      btn.setAttribute("aria-pressed", String(paused)); btn.setAttribute("aria-label", text); btn.title = text;
+      btn.classList.toggle("is-paused", paused);
+    };
+    btn.hidden = false; label();
+    btn.addEventListener("click", () => {
+      paused = !paused; label();
+      try { paused ? localStorage.setItem(KEY, "paused") : localStorage.removeItem(KEY); } catch {}
+      kick();
+    });
+  }
+  kick();
+  canvas.classList.add("is-on");
+}
+function landingMotion(wrap) {
+  const hero = wrap.querySelector(".land-hero"), top = wrap.querySelector(".land-top");
+  if (hero && top && "IntersectionObserver" in window) {
+    new IntersectionObserver(([e]) => top.classList.toggle("on-light", !e.isIntersecting), { rootMargin: "0px 0px -95% 0px" }).observe(hero);
+  }
+  const canvas = wrap.querySelector(".land-beams");
+  if (canvas) lightBeams(canvas);
+}
+
 // ---------- Sign-in ----------
 // With the local server, the server checks the password and refuses every data file until sign-in.
 // Without a server (GitHub Pages), the browser checks it against auth.json (a front door only).
 function showSignIn(opts = {}) {
   if (ACCOUNTS) return showAccountSignIn(opts);
-  document.body.classList.add("signed-out");
-  const wrap = document.createElement("div");
-  wrap.className = "signin";
+  const wrap = landingSlot();
   wrap.innerHTML = `<form class="signin-card" novalidate>
       <img src="img/logo.svg" width="56" height="56" alt="">
-      <div><h1>Sign in to Nabat</h1><p class="muted">Ghaf Bank's precheck assistant for the onboarding team.</p></div>
+      <div><h2>Sign in to Nabat</h2><p class="muted">Ghaf Bank's precheck assistant for the onboarding team.</p></div>
       <label>Username<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <div class="signin-err" role="alert" hidden></div>
       <button type="submit" class="primary">Sign in</button>
       <p class="signin-note">Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</p>
     </form>`;
-  document.body.appendChild(wrap);
-  const form = wrap.querySelector("form"), err = wrap.querySelector(".signin-err"), btn = wrap.querySelector("button");
-  form.username.focus();
+  const form = wrap.querySelector("form"), err = wrap.querySelector(".signin-err"), btn = form.querySelector("button[type=submit]");
+  form.username.focus({ preventScroll: true });
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const username = form.username.value.trim(), password = form.password.value;
@@ -386,7 +797,7 @@ function showSignIn(opts = {}) {
     try {
       const user = SERVER.ok ? await serverLogin(username, password) : await checkInBrowser(username, password);
       if (SERVER.ok) rememberSignIn(user);               // the server's sign-in lasts only as long as this tab's
-      wrap.remove();
+      document.querySelector(".signin")?.remove();
       document.body.classList.remove("signed-out");
       await openApp(user);
     } catch (ex) {
@@ -400,7 +811,7 @@ function showSignIn(opts = {}) {
 // ---------- Sign-in with staff accounts (Lovable Cloud) ----------
 // Everyone signs in with their own work email. Only emails the admin has put on the staff list can create an account.
 const SIGNIN_TOP = `<img src="img/logo.svg" width="56" height="56" alt="">
-  <div><h1>Sign in to Nabat</h1><p class="muted">Ghaf Bank's precheck assistant for the onboarding team.</p></div>`;
+  <div><h2>Sign in to Nabat</h2><p class="muted">Ghaf Bank's precheck assistant for the onboarding team.</p></div>`;
 const SIGNIN_NOTE = `<p class="signin-note">Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</p>`;
 const SCREENS = {
   signin: () => `<label>Work email<input name="email" type="email" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
@@ -429,16 +840,12 @@ const SCREENS = {
 const BUSY = { signin: "Signing in…", signup: "Creating…", reset: "Sending…", newpw: "Saving…" };
 
 function showAccountSignIn({ mode = "signin", notice = "", ok = "" } = {}) {
-  document.body.classList.add("signed-out");
-  document.querySelector(".signin")?.remove();
-  const wrap = document.createElement("div");
-  wrap.className = "signin";
+  const wrap = landingSlot();
   wrap.innerHTML = `<form class="signin-card" novalidate data-mode="${mode}">${SIGNIN_TOP}
     ${ok ? `<div class="signin-ok" role="status">${esc(ok)}</div>` : ""}${notice ? `<div class="signin-err" role="alert">${esc(notice)}</div>` : ""}
     ${SCREENS[mode]()}${SIGNIN_NOTE}</form>`;
-  document.body.appendChild(wrap);
   const form = wrap.querySelector("form"), err = form.querySelector(".signin-err[hidden]"), btn = form.querySelector("button[type=submit]");
-  (form.email || form.password).focus();
+  (form.email || form.password).focus({ preventScroll: true });
   form.addEventListener("click", e => {
     const go = e.target.closest("[data-go]")?.dataset.go;
     if (go) showAccountSignIn({ mode: go });
@@ -568,6 +975,7 @@ async function openApp(user, message = "") {
     $("#server").title = rs.long;
     status.remove();
     window.addEventListener("hashchange", route);
+    lastPage = null;   // the first page after sign-in always opens at the top
     route();
     if (message) toast(message);
   } catch (e) {

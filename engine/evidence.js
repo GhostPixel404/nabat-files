@@ -692,6 +692,28 @@ export const TESTS = [
     },
   },
 
+  {
+    group: "Across applications", title: "The Files home shows IDs only, and its drawers match the precheck",
+    input: "The Files page (home): its three application drawers, their counts, and the text of every file",
+    expect: "Each drawer's count equals a direct count of the precheck lanes; every file links to its own case; no legal name, trading name, licence number or contact appears anywhere on the page.", refs: [], source: "js/render.js (filesHome)",
+    run() {
+      const html = R.filesHome(), plain = text(html), all = allPrechecks();
+      const want = { fix: all.filter(r => r.lanes.has("fix")).length, approver: all.filter(r => r.lanes.has("approver")).length, none: all.filter(r => !r.flagged).length };
+      const got = Object.fromEntries(Object.keys(want).map(k => [k, Number((html.match(new RegExp(`id="drawer-${k}">[\\s\\S]*?<span class="count">(\\d+)</span>`)) || [])[1])]));
+      const links = [...html.matchAll(/class="file t-[a-z]+" href="#\/case\/(APN-\d+)"/g)].map(m => m[1]);
+      const badLink = links.filter(id => !DB.appsById.has(id));
+      const secret = new Set();
+      for (const a of DB.applications) {
+        const pre = preOf(a) || {};
+        for (const v of [a.legal_name, pre.q2_1_legal_name, pre.q2_2_trading_name, pre.q1_1_full_name, pre.q1_3_work_email, a.trade_license_number, a.financial_license_number]) if (v && v.length >= 5) secret.add(v);
+      }
+      const leaks = [...secret].filter(v => plain.includes(v) || html.includes(esc(v)));
+      const countsOk = Object.keys(want).every(k => got[k] === want[k]);
+      return { pass: countsOk && links.length > 0 && !badLink.length && !leaks.length,
+        result: `Drawers: fix ${got.fix} (precheck ${want.fix}), approver ${got.approver} (${want.approver}), no discrepancy found ${got.none} (${want.none}); ${links.length} files link to real cases${badLink.length ? `, ${badLink.length} don't` : ""}; ${leaks.length} names or contact details on the page.` };
+    },
+  },
+
   // ---------------- Gemini writes, Nabat checks ----------------
   {
     group: "Gemini writes, Nabat checks", title: "Gemini's sentence is checked against the facts",
@@ -988,8 +1010,12 @@ export function declinedCard() {
 
 export function renderEvidence(el) {
   const cr = catchRate(), dc = docCatchRate();
-  el.innerHTML = `<h1>Tests and evidence</h1>
-    <p class="lead">Checks that run live against the files each time this page opens: what Nabat flags, what it refuses to do, and what it can't check. Nothing here changes a file or a review.</p>
+  el.innerHTML = `${R.pageHero({
+      eyebrow: "Tests and evidence · run live on every visit",
+      title: "Tests and evidence",
+      lead: "Checks that run live against the files each time this page opens: what Nabat flags, what it refuses to do, and what it can't check. Nothing here changes a file or a review.",
+      art: "check",
+    })}
     <div class="kpis">
       <div class="kpi"><div class="kpi-n" data-ev="score">…</div><div>Tests passing</div><div class="small muted" data-ev="note">Running ${TESTS.length} tests</div></div>
       <div class="kpi kpi-approver"><div class="kpi-n">${cr.related} / ${cr.findings}</div><div>Compliance findings with a related flag</div><div class="small muted">Retrospective: see the warning below</div></div>
