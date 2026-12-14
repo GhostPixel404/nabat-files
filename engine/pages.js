@@ -153,17 +153,36 @@ export function metricsPage() {
   const extra = withData.filter(r => r.flagged && !fa.has(r.app.application_id)).length;
   // Fairness: aggregate only, groups under 10 suppressed (app setting, not a bank rule)
   const MIN = 10;
-  const attrs = ["form_language", "company_age_band", "size_band", "owner_residence"];
-  const fair = attrs.map(a => {
+  // [H04 column, label, the bands in their natural order (otherwise A to Z, with "Other" and blanks last)]
+  const attrs = [
+    ["form_language", "Form language"],
+    ["company_age_band", "Company age", ["Under 1 year", "1 to 2 years", "3 to 9 years", "10 years or more"]],
+    ["size_band", "Company size", ["1 to 9 employees", "10 to 49 employees", "50 to 249 employees", "250 or more employees"]],
+    ["owner_residence", "Owner residence"],
+  ];
+  const isOpened = r => r.app.outcome === "Account opened";
+  const base = { n: withData.length, flagged: withData.filter(r => r.flagged).length, opened: withData.filter(isOpened).length };
+  const share = (a, b) => (b ? ((100 * a) / b).toFixed(1) : "0");
+  // The rate as text, then a bar of it with a tick at the rate across all applications with submitted data
+  const rateCell = (a, b, allA) => `<td class="num"><span class="fair-rate">${pct(a, b)}<i class="fair-bar" aria-hidden="true" style="--w:${share(a, b)}%;--base:${share(allA, base.n)}%"></i></span></td>`;
+  const last = v => (v === "(blank)" ? 2 : v === "Other" ? 1 : 0);
+  const fair = attrs.map(([a, label, known]) => {
     const g = new Map();
     for (const r of withData) {
       const v = DB.attributes.get(r.app.applicant_id)?.[a] || "(blank)";
       const x = g.get(v) || { n: 0, flagged: 0, opened: 0 };
-      x.n++; if (r.flagged) x.flagged++; if (r.app.outcome === "Account opened") x.opened++;
+      x.n++; if (r.flagged) x.flagged++; if (isOpened(r)) x.opened++;
       g.set(v, x);
     }
-    return `<div class="fair-item"><h3>${esc(a)}</h3><table class="t small"><thead><tr><th>Group</th><th>Applications</th><th>Flag rate</th><th>Account opened rate (historical)</th></tr></thead><tbody>
-      ${[...g.entries()].sort().map(([v, x]) => x.n < MIN ? `<tr><td>${esc(v)}</td><td colspan="3" class="muted">fewer than ${MIN} applications — suppressed</td></tr>` : `<tr><td>${esc(v)}</td><td class="num">${x.n}</td><td class="num">${pct(x.flagged, x.n)}</td><td class="num">${pct(x.opened, x.n)}</td></tr>`).join("")}</tbody></table></div>`;
+    const at = v => { const i = known ? known.indexOf(v) : -1; return i < 0 ? 99 : i; };
+    const rows = [...g.keys()].sort((p, q) => last(p) - last(q) || at(p) - at(q) || p.localeCompare(q)).map(v => {
+      const x = g.get(v);
+      return x.n < MIN
+        ? `<tr class="fair-sup"><th scope="row">${esc(v)}</th><td colspan="3" class="muted">Fewer than ${MIN} applications — suppressed</td></tr>`
+        : `<tr><th scope="row">${esc(v)}</th><td class="num">${x.n}</td>${rateCell(x.flagged, x.n, base.flagged)}${rateCell(x.opened, x.n, base.opened)}</tr>`;
+    }).join("");
+    return `<section class="fair-item"><h3>${esc(label)} <code>${esc(a)}</code></h3>
+      <table class="t small fair-t"><thead><tr><th scope="col">Group</th><th scope="col" class="num">Applications</th><th scope="col" class="num">Flag rate</th><th scope="col" class="num">Account opened</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join("");
   return `${R.pageHero({
       eyebrow: "Metrics · historical exports",
@@ -191,7 +210,13 @@ export function metricsPage() {
     </div>
     ${docCatchCard()}
     <div class="card"><div class="card-title">Fairness check — aggregate only</div>
-      <p class="muted small">Applications with submitted data (${withData.length}). Groups under ${MIN} are suppressed (an app setting, not a bank rule). Differences are observations for review, not causes. Attributes are never shown for one applicant.</p>
+      <p class="muted small">Applications with submitted data (${withData.length}). "Account opened" is the historical outcome. Groups under ${MIN} are suppressed (an app setting, not a bank rule). Differences are observations for review, not causes. Attributes are never shown for one applicant.</p>
+      <div class="fair-base">
+        <span><b>${base.n}</b> applications</span>
+        <span>Flag rate <b>${pct(base.flagged, base.n)}</b></span>
+        <span>Account opened <b>${pct(base.opened, base.n)}</b></span>
+        <span class="fair-key"><i class="fair-tick" aria-hidden="true"></i>The tick on each bar marks this overall rate</span>
+      </div>
       <div class="fair-grid">${fair}</div>${R.references([R.fileLink("H04")])}</div>`;
 }
 

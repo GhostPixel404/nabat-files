@@ -576,9 +576,11 @@ a.stat:hover { background: rgba(255, 255, 255, .06); color: #fff; text-decoratio
 .drawer-head p { flex: 1 1 260px; margin: 0; }
 .drawer-more { margin-left: auto; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .rack {
-  list-style: none; display: flex; margin: 0; padding: 44px 84px 34px 30px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+  list-style: none; display: flex; margin: 0; padding: 44px 84px 34px 30px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent);
 }
+/* The drawers scroll sideways without a scroll bar (trackpad, touch, Shift + wheel, or Tab through the files) */
+.rack::-webkit-scrollbar { display: none; }
 .rack > li { position: relative; z-index: calc(200 - var(--i)); flex: none; margin-left: -112px; transition: transform .4s var(--ease); }
 .rack > li:first-child { margin-left: 0; }
 .rack > li.rack-end { margin-left: 22px; }
@@ -1061,9 +1063,34 @@ body[data-page=chat] main, body[data-page=ask] main { padding-bottom: 0; }
 .doc-id { display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 14px; background: var(--act); color: var(--on-act); font: 700 14px/1 var(--mono); letter-spacing: 0; }
 .doc-tile.is-dim .doc-id { background: var(--fill); color: var(--muted); }
 .doc-tile.is-dim h3 a { color: var(--ink-2); }
-/* Fairness: the four attribute tables side by side */
-.fair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 6px 24px; }
-.fair-grid h3 { margin: 16px 0 4px; font-family: var(--mono); font-size: 13.5px; letter-spacing: 0; }
+/* Fairness (metrics page): the overall rates, then one panel per attribute, two side by side when they fit */
+.fair-base { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 14px 0 0; padding: 12px 16px; border-radius: var(--r-lg); background: var(--surface-2); font-size: 13.5px; color: var(--ink-2); }
+.fair-base b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fair-key { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.fair-tick { width: 2px; height: 12px; border-radius: 1px; background: var(--ink); }
+.fair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 14px; margin-top: 14px; }
+.fair-item { min-width: 0; padding: 16px 16px 6px; border-radius: var(--r-lg); background: var(--surface-2); }
+.fair-item h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin: 0 0 2px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.fair-item h3 code { font: 500 12px var(--mono); color: var(--muted); letter-spacing: 0; }
+.fair-t { margin: 4px 0 0; }
+.card table.fair-t th { padding: 10px 8px 8px; }
+.card table.fair-t th.num { text-align: right; }
+.card table.fair-t tbody th { padding: 10px 8px; border-bottom: 1px solid var(--sep); color: var(--ink); font-size: 13.5px; font-weight: 500; white-space: normal; vertical-align: middle; }
+.fair-t td { padding: 10px 8px; vertical-align: middle; }
+.fair-t tbody tr:last-child th { border-bottom: 0; }
+.fair-t tbody tr:hover th { background: var(--row-hover); border-radius: 12px 0 0 12px; }
+.fair-t .fair-sup td { font-size: 12.5px; }
+.fair-rate { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.fair-bar { position: relative; display: block; width: 72px; height: 5px; border-radius: 3px; background: var(--surface-3); }
+.fair-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: var(--brand); }
+.fair-bar::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: var(--base); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+@media (max-width: 560px) {
+  .fair-item { padding: 14px 10px 4px; }
+  .fair-key { margin-left: 0; }
+  .card table.fair-t th, .card table.fair-t tbody th, .fair-t td { padding-left: 5px; padding-right: 5px; }
+  .card table.fair-t thead th { white-space: normal; }
+  .fair-bar { width: 44px; }
+}
 /* Landing details */
 .land-links button { min-height: 40px; padding: 8px 14px; background: transparent; color: var(--ink-2); font-weight: 500; }
 .land-links button:hover { background: var(--fill); color: var(--ink); }
