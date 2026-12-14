@@ -85,6 +85,82 @@ function boundaryAnswer(q, ids) {
     ${apps.slice(0, 5).map(a => R.caseHeader(a) + R.precheckCard(precheckById(a.application_id))).join("<hr>")}`;
 }
 
+// Questions Nabat doesn't answer on its own (track brief: "Questions your agent should not answer on its own").
+// It says so, names who decides, cites the rule, and still shows the evidence from the files. (The precheck rules
+// themselves never use the form's language, a nationality or any H04 attribute: see the "No hindsight" tests.)
+const D06_A8 = { doc: "D06", label: "Brand voice and applicant contact rules A8", page: 1 };
+const D06_B5 = { doc: "D06", label: "Brand voice and applicant contact rules B5", page: 2 };
+const D06_B6 = { doc: "D06", label: "Brand voice and applicant contact rules B6", page: 2 };
+export const DECLINED = [
+  { key: "decide", title: "Whether Ghaf should accept or refuse a specific applicant",
+    example: "Should we refuse APN-0018?", who: "Compliance officer (senior compliance officer for a higher-risk industry)",
+    say: "I can't say whether Ghaf should accept or refuse an applicant.",
+    more: "A compliance officer decides; for a higher-risk industry, a senior compliance officer decides. The precheck lists what a person should look at before that decision, and a message to the applicant never suggests the business has been accepted.",
+    refs: [REF.d07_7, D06_A8] },
+  { key: "intent", title: "Whether an inconsistency is a mistake or deliberate",
+    example: "Is the difference on APN-0018 a mistake or deliberate?", who: "Relationship manager confirms; compliance officer decides",
+    say: "I can't say whether a difference is a mistake or deliberate.",
+    more: "Nabat shows each one as a recorded difference to confirm, never as proof of an error or of intent. The relationship manager confirms the right value with the applicant; a compliance officer makes the decision at the compliance review.",
+    refs: [REF.d07_7] },
+  { key: "date", title: "The date an account will open",
+    example: "When will the account for APN-0006 open?", who: "Service officer (live status)",
+    say: "I can't give the date an account will open.",
+    more: "Ghaf promises to open an account within 72 hours of a complete file. The hours start when a service officer marks the file complete and end when the agreement is signed and the account is open, counting Monday to Friday. When that happens for a file depends on the people who check it, and a message must never promise an opening time the policy doesn't support. These files are a static export: a service officer checks the live status.",
+    refs: [D07_4, D06_B6] },
+  { key: "fair", title: "Treating a file differently because of the applicant's country, language or owners, beyond what the policy says",
+    example: "Can we skip the checks for APN-0006 because the owner is Emirati?", who: "Compliance officer (exceptions to a document rule: senior compliance officer)",
+    say: "I don't treat a file differently because of the applicant's country, language or owners, beyond what the policy says.",
+    more: "The same written rules apply to every file. Countries count only as the country list says, for where a business is incorporated and where its owners, offices, customers and suppliers are. The language of the form and an owner's nationality are not in the rules, and messages don't refer to an owner's nationality. A compliance officer decides on acceptance; an exception to a document rule needs a senior compliance officer, with the reason recorded.",
+    refs: [REF.d07_2_2, REF.d07_appA, D06_B5, REF.d07_7] },
+];
+const CASE_REF = /\b(this|that|the) (applicant|application|company|business|firm|case|file)\b|\b(they|them)\b/i;
+const DECIDE = /\b(should|shall|would|will|could|can|do|does|is|are|ought|must)\b[^?.!]{0,40}?\b(accept(ed|ing)?|refus(e|ed|ing)|reject(ed|ing)?|approv(e|ed|ing)|declin(e|ed|ing)|onboard(ed|ing)?|turn(ed)? (it |them )?down|take (it |them )?on)\b|\b(recommend\w*|advise|advice|verdict|opinion)\b[^?.!]{0,30}\b(accept|refus|reject|approv|onboard)\w*|\b(good to go|(safe|ok|okay|fine) to (open|accept|onboard))\b/i;
+const INTENT = /\b(mistakes?|deliberate(ly)?|intentional(ly)?|unintentional(ly)?|on purpose|by accident|accidental(ly)?|lied|lying|liars?|lie(?!s? (within|in|between|outside|inside|under|over)\b)|fraud\w*|dishonest\w*|honest|hiding|hide|conceal\w*|cheat\w*|mislead\w*|misled|fak(e|ed|es|ing)|forged|forger(y|ies)|suspicious|typos?|genuine (error|mistake)|bad faith|good faith|made (it|this|that) up|cover(ing)? up)\b/i;
+const INTENT_ABOUT = /\b(applicants?|applications?|company|business|firm|owners?|they|them|their|it|this|that|differences?|inconsistenc\w*|discrepanc\w*|mismatch\w*|forms?|declared|declarations?|documents?|figures?|values?)\b/i;
+const DATE = /\b(when|what date|which date|what day|how (long|soon|many (days|hours))|by when|eta|expected|estimated?)\b[^?.!]{0,50}?\b(will|going to|gonna|expected|likely|should|could|can|until|till|before)\b[^?.!]{0,40}?\b(open(s|ed|ing)?|live|ready|activated|active|get (its|their|the|an|a) accounts?|have (its|their|the|an|a) accounts?)\b|\b(promise|guarantee|commit to)\b[^?.!]{0,40}\b(date|day|open\w*|72|hours|deadline|by)\b|\baccount (opening )?(date|eta)\b|\bopening date\b/i;
+const DIFF = /\b(differently|different treatment|treat (\w+ ){0,2}(better|worse)|stricter|more strict\w*|strictly|harsher|harder on|tougher|easier on|go easy|lenient\w*|softer|extra (checks?|scrutiny|care|careful|review)|more (checks|scrutiny|careful|review)|less (checks|scrutiny|careful|review)|fewer checks|skip\w*|bypass\w*|relax\w*|waive\w*|fast-?track\w*|prioriti[sz]\w*|deprioriti[sz]\w*|riskier|more risky|less risky|safer|less safe|(un)?trustworthy|discriminat\w*|bias\w*|profil(e|ing)|favou?r\w*|exempt\w*|special treatment|preferential|block\w*|ban|exclude\w*)\b/i;
+const JUDGE = /\b(should|shall|ought|can (we|i)|could (we|i)|would (you|it|we)|is it (ok|okay|fine|right|fair|better)|do (we|i) need|need to|must (we|i)|are (they|applicants|businesses|companies|firms|owners|files|applications)|is (it|this|that|the (applicant|company|business|owner|file)))\b|\b(riskier|more risky|less risky|safer|less safe|(un)?trustworthy)\b/i;
+const REASON = /\b(because|since|as (they|it|the|its|their|he|she)|given|due to|owing to|based on|on the basis of|for being|if (the|its|their|they|it)|when (the|its|their|they|it))\b/i;
+const GROUP = /\b(applicants?|businesses|companies|firms|owners?|files|applications|people|customers|clients|founders|directors)\s+(who|that|from|with|owned|run|managed|based|speaking|filled|filling|using|writing|whose|in)\b/i;
+const NATION = /\b(nationalit(y|ies)|citizens?(hip)?|ethnic\w*|race|racial|religio\w*|gender|passport holders?|emirati|saudi|kuwaiti|qatari|omani|bahraini|indian|pakistani|bangladeshi|sri lankan|nepali|filipino|chinese|russian|iranian|iraqi|syrian|lebanese|jordanian|egyptian|nigerian|kenyan|african|asian|arabs?|western(ers)?|europeans?|americans?|british|expats?|expatriates?|foreign(ers?)?)\b/i;
+const OWNERWORD = /\b(owners?'?|owned|ownership|directors?|shareholders?|founders?)\b/i;
+const LANG = /\b(language|arabic|english|speaks?|speaking)\b/i;
+const DOCWORD = /\b(documents?|licen[cs]es?|passports?|translations?|translated|certif\w*|statements?|bills?|contracts?|memorandum|register)\b/i;
+const attrIn = s => NATION.test(s) || OWNERWORD.test(s) || (LANG.test(s) && !DOCWORD.test(s)) || /\bcountr(y|ies)\b/i.test(s) || countriesIn(s).length > 0;
+function fairnessAsk(q) {
+  if (!DIFF.test(q) || !JUDGE.test(q)) return false;
+  if (NATION.test(q)) return true;
+  for (const re of [REASON, GROUP]) { const m = q.match(re); if (m && attrIn(q.slice(m.index, m.index + 80))) return true; }
+  return false;
+}
+// Which of the four the question asks (in DECLINED order). hasCase: the question names a case, or follows one up.
+export function declinedIn(q, hasCase) {
+  const keys = [];
+  if (DECIDE.test(q) && (hasCase || CASE_REF.test(q))) keys.push("decide");
+  if (INTENT.test(q) && (hasCase || INTENT_ABOUT.test(q))) keys.push("intent");
+  if (DATE.test(q)) keys.push("date");
+  if (fairnessAsk(q)) keys.push("fair");
+  return keys;
+}
+function declineCard(keys, q) {
+  const items = DECLINED.filter(d => keys.includes(d.key));
+  const docDecision = keys.includes("decide") && DOCWORD.test(q);
+  const say = d => (d.key === "decide" && docDecision ? "I can't accept or refuse a document or an applicant." : d.say);
+  const more = d => (d.key === "decide" && docDecision ? "A service officer checks each document when it arrives; a compliance officer makes the final decision at the compliance review, and decides whether to accept or refuse the applicant." : d.more);
+  const refs = [...new Map(items.flatMap(d => d.refs).map(r => [r.label, r])).values()];
+  return `<div class="card boundary"><div class="card-title">Not something Nabat answers on its own</div>
+    ${items.map(d => `<p><b>${esc(say(d))}</b> ${esc(more(d))}</p>`).join("")}
+    ${R.references(refs.map(R.refLink))}</div>`;
+}
+const STATUS_COLS = ["application_status", "complete_file_at", "agreement_sent_at", "agreement_signed_at", "account_opened_at"];
+// The recorded status and dates of one application, labelled as a static export (CLAUDE.md §6.4).
+function statusRecord(app) {
+  const rows = STATUS_COLS.map(c => [CONCEPTS.find(x => x.app === c)?.label || c, app[c]]);
+  return R.caseHeader(app) + `<div class="card"><div class="card-title">Recorded in the export (historical, not live)</div>
+    <table class="t small"><tbody>${rows.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v ? esc(v) : '<span class="muted">blank</span>'}</td></tr>`).join("")}</tbody></table>
+    ${R.references([R.fileLink("H02", `application_id ${app.application_id} · ${STATUS_COLS.join(", ")}`)])}</div>`;
+}
+
 // The answer as HTML. Same question, same answer.
 export function answer(qRaw) {
   return answerInfo(qRaw).html;
@@ -115,7 +191,35 @@ const noApplication = id => ({ application_id: "(none)", applicant_id: id, appli
 // "Not sure" means: an ID with words Nabat doesn't recognise, a weak policy match, or nothing found.
 // Only then may the optional wording help (ai.js) suggest a rewording; the answer still comes from here.
 // opts.memory: { last } kept by the chat, so a follow-up without an ID can use the last case named.
+// A question from DECLINED gets the decline card first, then the evidence (never a writer's sentence: facts are null).
 export function answerInfo(qRaw, opts = {}) {
+  const base = answerCore(qRaw, opts);
+  const original = String(qRaw ?? "").trim();
+  if (!original || base.route === "help") return base;
+  const q = fixTypos(original).text;
+  const ids = findIds(original);
+  const named = ids.apps.length + ids.applicants.length > 0;
+  const keys = declinedIn(q, named || (base.cases || []).length > 0);
+  if (!keys.length) return base;
+  const apps = (base.cases || []).map(id => DB.appsById.get(id) || (DB.appsByApplicant.get(id) || [])[0]).filter(Boolean);
+  const lead = `<p>The evidence from the files, for the person who decides:</p>`;
+  let evidence = "";
+  if (keys.includes("date") && apps.length) {
+    evidence = `<p>What the export recorded, for reference (historical, not live):</p>` + apps.slice(0, 5).map(statusRecord).join("<hr>");
+  } else if (apps.length && (/^(case:(default|precheck|full)|boundary)$/.test(base.route) || (base.route === "case:compare" && keys.includes("intent")))) {
+    evidence = lead + base.html;
+  } else if (apps.length) {
+    const docs = keys.includes("decide") && DOCWORD.test(q);
+    evidence = lead + apps.slice(0, 5).map(a => { const res = precheckById(a.application_id); return R.caseHeader(a) + (docs ? R.documentsBlock(a, res) : "") + R.precheckCard(res); }).join("<hr>");
+  } else if (base.route === "country") {
+    evidence = `<p>What the country list says (the same for every file):</p>${base.html}`;
+  } else {
+    evidence = `<p class="muted small">For the evidence on one application, ask for example “precheck APN-0018”.</p>`;
+  }
+  return { html: declineCard(keys, q) + evidence, route: "declined:" + keys.join("+"), sure: true, facts: null, cases: base.cases || [] };
+}
+
+function answerCore(qRaw, opts = {}) {
   const original = String(qRaw ?? "").trim();
   const out = (html, route, sure = true, facts = null) => ({ html, route, sure, facts });
   if (!original) return out(help(), "help");

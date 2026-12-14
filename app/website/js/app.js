@@ -11,7 +11,7 @@ import { statsAnswer } from "./chat.js";
 import { setWordingHelp, wordingHelp, reply, exactAnswer, connectHostedHelp } from "./ai.js";
 import { searchPolicy } from "./search.js";
 import * as R from "./render.js";
-import { renderEvidence, docCatchCard } from "./evidence.js";
+import { renderEvidence, docCatchCard, declinedCard } from "./evidence.js";
 import { initAppearance } from "./theme.js";
 
 const $ = s => document.querySelector(s);
@@ -307,7 +307,8 @@ function aboutPage() {
           ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Only signed-in staff on the admin's staff list can read or add them: the table's own rules check every request, whichever app sends it. Each review records the person's name, role and email from the staff list. The data files themselves (CSV and PDF) stay public at their direct addresses on the GitHub site.</li>`
           : `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`)
         : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
-    <p>Reviews: <b>${esc(reviewState().long)}</b></p></div>`;
+    <p>Reviews: <b>${esc(reviewState().long)}</b></p></div>
+    ${declinedCard()}`;
 }
 
 // ---------- Router ----------

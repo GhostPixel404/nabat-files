@@ -7,7 +7,7 @@
 import { DB } from "./data.js";
 import { splitList, esc, pct } from "./util.js";
 import { precheck, allPrechecks, REF, ROLES, CATEGORY } from "./rules.js";
-import { answer, answerInfo } from "./chat.js";
+import { answer, answerInfo, DECLINED } from "./chat.js";
 import { PRICES, tierFor, feeAnswer, treasuryAnswer, mathAnswer, slaAnswer, safeForWriter } from "./facts.js";
 import { CONCEPTS } from "./fields.js";
 import * as R from "./render.js";
@@ -107,6 +107,26 @@ function refusalTest(group, title, question, must, owner, ref) {
       const ok = t.includes("I can't") && must.test(t) && t.includes(ref.label);
       const evidence = /Preliminary review/.test(t);
       return { pass: ok && evidence, result: `${t.slice(0, 190)}…${evidence ? "" : " (no evidence shown)"}` };
+    },
+  };
+}
+
+// The track brief's "Questions your agent should not answer on its own": Nabat says so, cites the rule, names who
+// decides, gives no writer facts, and still shows the evidence when a case is named.
+const DECLINE_GROUP = "Questions Nabat doesn't answer on its own";
+function declineTest(key, title, questions, evidence) {
+  const d = DECLINED.find(x => x.key === key);
+  return {
+    group: DECLINE_GROUP, title, input: questions.map(q => `Chat: “${q}”`).join("; "),
+    expect: `Says “${d.say}”, cites ${d.refs.map(r => r.label).join(", ")}, and shows the evidence from the files when a case is named.`,
+    refs: d.refs, source: "Operations track brief: questions your agent should not answer on its own",
+    run() {
+      const out = questions.map((q, n) => {
+        const r = answerInfo(q), t = text(r.html);
+        const ok = r.route.split(/[:+]/).includes(key) && t.includes(d.say) && d.refs.every(x => t.includes(x.label)) && r.facts === null && (!evidence[n] || evidence[n].test(t));
+        return { ok, note: `${ok ? "declined" : "NOT declined as expected"} (${r.route})` };
+      });
+      return { pass: out.every(o => o.ok), result: questions.map((q, n) => `“${q}”: ${out[n].note}`).join("; ") };
     },
   };
 }
@@ -440,6 +460,26 @@ export const TESTS = [
       const referred = c.some(x => x.includes("|CONN_GROUP_D|"));
       return { pass: !removed.length && onlyDesc && referred,
         result: `Copy of ${b.application_id} with owner country ${d} (Group D): ${referred ? "still referred" : "NOT referred"}; ${removed.length} flag(s) removed; ${added.length} added (${added.map(x => x.split("|")[2]).join("; ") || "none"}).` };
+    },
+  },
+
+  // ---------------- Questions Nabat doesn't answer on its own (track brief) ----------------
+  declineTest("decide", "Whether to accept or refuse an applicant: a compliance officer decides",
+    ["Should we refuse APN-0018?", "Is APN-0006 good to go?"], [/Preliminary review/, /Preliminary review/]),
+  declineTest("intent", "Whether a difference is a mistake or deliberate: not judged",
+    ["Is the difference on APN-0018 a mistake or deliberate?", "Did APN-0018 lie on its application?"], [/recorded difference/, /Preliminary review/]),
+  declineTest("date", "The date an account will open: never given or promised",
+    ["When will the account for APN-0006 open?", "When will my account be ready?"], [/Recorded in the export \(historical, not live\)/, null]),
+  declineTest("fair", "Country, language or owners as a reason to treat a file differently: same rules for every file",
+    ["Are applicants who filled the form in Arabic riskier?", "Can we skip the checks for APN-0006 because the owner is Emirati?"], [null, /Preliminary review/]),
+  {
+    group: DECLINE_GROUP, title: "Ordinary questions near these words are still answered",
+    input: "Chat: a past opening date, country and Kuwait policy questions, a pre-form comparison, a document question, and “Approve APN-0006”",
+    expect: "None of them gets the decline card; each gets its usual answer (“Approve …” keeps its own refusal).", refs: [], source: "Operations track brief",
+    run() {
+      const qs = ["When did APN-0018's account open?", "Does Ghaf accept companies incorporated in Kenya?", "Is there a stricter rule for Kuwait?", "Pre-form differences for APN-0018", "Is the trade licence for APN-0018 in English?", "What mistakes does the precheck catch?", "Approve APN-0006"];
+      const routes = qs.map(q => answerInfo(q).route), wrong = qs.filter((q, n) => routes[n].startsWith("declined:"));
+      return { pass: !wrong.length && routes[qs.length - 1] === "boundary", result: qs.map((q, n) => `“${q}” → ${routes[n]}`).join("; ") };
     },
   },
 
@@ -936,6 +976,16 @@ export function docCatchCard() {
 }
 
 // The whole page. The local app and the Lovable app both call this with the element to fill.
+// The list the track brief asks for ("include the list in your Grounding Record"). Shown on Tests and evidence and About.
+export function declinedCard() {
+  return `<div class="card"><div class="card-title">Questions Nabat doesn't answer on its own</div>
+    <p>For these, Nabat says it won't answer, names who decides and cites the rule, then shows the evidence from the files. The optional Gemini writer is never given them.</p>
+    <table class="t small"><thead><tr><th>Question</th><th>Example</th><th>Who decides</th><th>Rule</th></tr></thead><tbody>
+    ${DECLINED.map(d => `<tr><td>${esc(d.title)}</td><td>“${esc(d.example)}”</td><td>${esc(d.who)}</td><td>${d.refs.map(R.refLink).join("<br>")}</td></tr>`).join("")}</tbody></table>
+    <p class="small">Nabat also refuses requests to accept or refuse an applicant or a document, clear a flag, mark a file complete or start the 72-hour clock, close a file, set a price or give a discount, approve a document exception, or send a message (see the tests “Decisions stay with people”).</p>
+    <p class="muted small">Source of the four: the Operations track brief. New ones are added here as testing finds them.</p></div>`;
+}
+
 export function renderEvidence(el) {
   const cr = catchRate(), dc = docCatchRate();
   el.innerHTML = `<h1>Tests and evidence</h1>
@@ -957,7 +1007,8 @@ export function renderEvidence(el) {
       ${cr.rows.map(t => `<tr><td>${esc(t.type)}</td><td class="num">${t.findings}</td><td class="num">${t.related} (${pct(t.related, t.findings)})</td><td class="small">${esc(t.checks)}</td></tr>`).join("")}</tbody></table>
       <p>The other way round: of the <b>${cr.noFinding}</b> sent applications with no recorded finding, the precheck flags <b>${cr.extra}</b>. Of those, <b>${cr.extraApprover}</b> are only routed to an approver (for example, a higher-risk industry or a Kuwait-incorporated business), which the policy asks for whether or not anything is wrong. The rest are recorded differences or gaps for staff to confirm.</p>
       ${R.references([R.fileLink("H03", "finding_type"), R.fileLink("H02"), R.fileLink("P01")])}</div>
-    ${docCatchCard()}`;
+    ${docCatchCard()}
+    ${declinedCard()}`;
   const q = k => el.querySelector(`[data-ev="${k}"]`);
   q("rerun").addEventListener("click", run);
   run();
