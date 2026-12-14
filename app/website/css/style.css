@@ -465,6 +465,53 @@ table.sbs tr.diffcol td:first-child { font-weight: 600; }
 .written details ul { margin: 6px 0; padding-left: 20px; }
 .written .linkbtn { margin: 0; font-size: 13px; }
 
+/* ---------- More Gemini help (assist.js, drafts.js, ai.js planner) ---------- */
+/* Policy answer: each sentence with the quote Nabat checked word for word */
+.pa-list { margin: 8px 0 6px; padding-left: 22px; display: grid; gap: 10px; }
+.pa-list > li > p { margin: 0 0 4px; }
+.pa-quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--surface); border-radius: 0 var(--r-sm) var(--r-sm) 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.pa-quote cite { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: var(--muted); }
+.pa-quote cite a { margin-left: 6px; }
+/* Several questions in one: each part under its own head */
+.part-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 13px; color: var(--ink-2); }
+.part-n { flex: none; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--brand-ink); background: var(--brand-50); padding: 2px 9px; border-radius: 999px; }
+hr.part-sep { border: 0; border-top: 1px solid var(--sep); margin: 18px 0; }
+/* The case page's help bar */
+.assist { margin: 0 0 8px; padding: 14px 18px; border-radius: calc(var(--r-xl) - 8px); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--sep); }
+.assist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.assist-title { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.assist-sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+.assist-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.assist-actions .btn { min-height: 40px; }
+.assist-actions .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--brand); }
+.assist-out:not(:empty) { margin-top: 12px; }
+.assist-out .written, .assist-out .card { margin-bottom: 0; }
+.assist-out [data-wait] { animation: assist-wait 1.6s ease-in-out infinite; }
+@keyframes assist-wait { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .assist-out [data-wait] { animation: none; } }
+/* Applicant draft */
+.draft-label { display: inline-block; margin: 0 0 10px; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--brand-ink); background: var(--brand-50); }
+.draft-meta { display: grid; gap: 6px; margin: 0 0 12px; font-size: 13.5px; }
+.draft-meta > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; }
+.draft-meta dt { color: var(--muted); }
+.draft-meta dd { margin: 0; overflow-wrap: anywhere; }
+.draft-body { white-space: pre-wrap; font-size: 14.5px; line-height: 1.65; color: var(--ink); background: var(--surface-2); border-radius: var(--r-lg); padding: 14px 18px; overflow-wrap: anywhere; }
+.draft-body[dir="rtl"] { font-size: 15.5px; line-height: 1.85; }
+.draft-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
+.draft-written { margin: 8px 0 0; }
+.draft-card details { margin: 8px 0 0; font-size: 13px; }
+.draft-card details summary { cursor: pointer; color: var(--brand-ink); font-weight: 600; }
+/* Second look at the description */
+.sl-list { margin: 8px 0 6px; padding-left: 22px; display: grid; gap: 10px; }
+.sl-list > li > p { margin: 0 0 4px; font-size: 14px; }
+.sl-quote { font-weight: 500; }
+@media (max-width: 560px) {
+  .assist { padding: 12px 14px; }
+  .assist-actions .btn { flex: 1 1 100%; }
+  .draft-meta > div { grid-template-columns: 1fr; gap: 0; }
+  .draft-body { padding: 12px 14px; }
+}
+
 /* ---------- Staff accounts: sign-in screens and the Admin page (app.js, accounts.js) ---------- */
 .signin-card .signin-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
 .signin-card .signin-links .linkbtn { min-height: 0; margin: 0; padding: 2px 0; font-weight: 600; text-decoration: none; }

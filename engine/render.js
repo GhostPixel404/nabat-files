@@ -483,6 +483,7 @@ export function caseParts(app, opts = {}) {
   return {
     hero: caseHero(app, res, docs, docFlagged),
     glance: glanceTile(app),
+    assist: assistBar(app),
     tabs: tabs.map(([key, label, count, html]) => ({ key, label, count, html })),
     references: references([...new Set(res.items.flatMap(i => i.refs).filter(r => r.doc))].map(refLink).concat([fileLink("H02"), fileLink("P01"), fileLink("H01"), fileLink("H03"), DB.documents ? fileLink("H05") : ""])),
   };
@@ -493,13 +494,14 @@ export function caseParts(app, opts = {}) {
 export function caseDashboard(app, opts = {}) {
   const id = app.application_id;
   const active = opts.tab || "findings";
-  const { hero, glance, tabs, references: refs } = caseParts(app, opts);
+  const { hero, glance, assist, tabs, references: refs } = caseParts(app, opts);
   if (opts.reviewsHtml != null) tabs.find(t => t.key === "reviews").html = opts.reviewsHtml;
   return `<div class="case-dash" data-app="${esc(id)}">
     ${hero}
     <div class="dash-grid">
       <div class="dash-main">
         ${glance}
+        ${assist}
         <div class="case-tabs" role="tablist" aria-label="Case sections">${tabs.map(({ key: k, label, count: n }) => `<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${k === active}" tabindex="${k === active ? 0 : -1}" data-tab="${k}"><span>${label}</span>${n == null ? "" : `<span class="tab-n">${n}</span>`}</button>`).join("")}</div>
         ${tabs.map(({ key: k, html: body }) => `<section class="case-panel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}"${k === active ? "" : " hidden"}>${body}</section>`).join("")}
       </div>
@@ -507,6 +509,21 @@ export function caseDashboard(app, opts = {}) {
     </div>
     ${refs}
   </div>`;
+}
+
+// The case page's help bar (assist.js wires it): a draft of the applicant message (always: Nabat's rules), and, when
+// Gemini is set up, a brief from the precheck items and a second look at the business description.
+function assistBar(app) {
+  return `<section class="assist" data-assist="${esc(app.application_id)}" aria-label="Help with this case">
+    <div class="assist-head"><h2 class="assist-title">Help with this case</h2>
+      <p class="assist-sub">Drafts are unsent: staff review and send them. Nothing here decides, clears or changes a finding.<span data-assist-ai hidden> Gemini's text (<span data-assist-model>Gemini</span>) is checked by Nabat before it is shown.</span></p></div>
+    <div class="assist-actions">
+      <button type="button" class="btn" data-assist-do="brief" aria-pressed="false" hidden>Brief me</button>
+      <button type="button" class="btn" data-assist-do="draft" aria-pressed="false">Draft the applicant message</button>
+      <button type="button" class="btn" data-assist-do="describe" aria-pressed="false" hidden>Second look at the description</button>
+    </div>
+    <div class="assist-out" aria-live="polite"></div>
+  </section>`;
 }
 
 // ---------- Page behaviour shared by the local app and the Lovable app (plain DOM, no app state) ----------
@@ -558,6 +575,8 @@ export function wireCaseDash(dash, { onTab } = {}) {
     e.preventDefault();
     select(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
   });
+  // The help bar (loaded on demand: assist.js brings Gemini's helpers)
+  if (dash.querySelector("[data-assist]")) import("./assist.js").then(A => A.wireAssist(dash)).catch(() => {});
 }
 
 // The Files home: the ask box opens Ask Nabat with the question (onAsk(q), or #/ask?q=… without one), and each

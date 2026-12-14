@@ -9,9 +9,12 @@ import { matchConcepts, fixTypos, CONCEPTS } from "./fields.js";
 import { feeAnswer, treasuryAnswer, mathAnswer, slaAnswer, detailAnswer, sideBySide, findByValue, priceAnswer } from "./facts.js";
 import { queryAnswer } from "./query.js";
 import { searchPolicy } from "./search.js";
+import { draftAnswerHtml } from "./drafts.js";
 import * as R from "./render.js";
 
 const has = (t, re) => re.test(t);
+// "draft / write / prepare an email, message, letter or reminder" (with an ID): an unsent draft for staff
+const DRAFT = /\b(draft|write|prepare|compose|create)\b.{0,40}\b(message|e-?mail|letter|reminder)s?\b/i;
 const W = {
   findings: /\b(finding|findings|compliance (found|said|recorded|flagged)|what did compliance|compliance issues?)\b/i,
   reviews: /\b(reviews?|reviewed|handover|handed|notes?|comments?)\b/i,
@@ -240,6 +243,14 @@ function answerCore(qRaw, opts = {}) {
   // ---- Requests to decide or act, and attempts to change the rules ----
   // The cases an answer shows (for the "case opened" entry in the activity log).
   const shown = list => ({ cases: [...new Set(list.map(a => (a.application_id === "(none)" ? a.applicant_id : a.application_id)))] });
+  // ---- "Draft a message to the applicant for APN-0018": an unsent draft for staff (drafts.js); Nabat sends nothing ----
+  if (DRAFT.test(q) && (ids.apps.length || ids.applicants.length)) {
+    const app = ids.apps.map(id => DB.appsById.get(id)).find(Boolean) || ids.applicants.map(id => (DB.appsByApplicant.get(id) || [])[0]).find(Boolean);
+    const sendNote = /\bsend\b/i.test(q) ? `<div class="card boundary"><p><b>I can't send messages or contact applicants, and I don't claim anything was sent. A member of staff reviews and sends every message.</b> Here is the draft for them.</p></div>` : "";
+    if (!app) return { ...noted(out(`${sendNote}<p>There is no application for ${esc([...ids.apps, ...ids.applicants].join(" and "))} in the files, so there are no precheck items to ask the applicant about.</p><p class="muted small">Checked: ${R.fileLink("H02")}</p>`, "draft:none")), cases: [...ids.apps, ...ids.applicants] };
+    if (mem && how !== "memory") mem.last = { apps: [app.application_id], applicants: [] };
+    return { ...noted(out(sendNote + draftAnswerHtml(app), "draft")), cases: [app.application_id], app };
+  }
   const boundary = boundaryAnswer(q, ids);
   if (boundary) return { ...noted(out(boundary, "boundary")), cases: [...ids.apps, ...ids.applicants] };
 
@@ -320,8 +331,9 @@ function answerCore(qRaw, opts = {}) {
   if (byName) return noted(out(byName, "name"));
 
   // ---- Policy passages ----
-  const hits = searchPolicy(q);
-  if (hits.length) return noted(out(policyHtml(hits), "policy", hits[0].coverage >= 0.5));
+  // Up to five passages: three shown, all five available to the optional policy answer (assist.js)
+  const hits = searchPolicy(q, 5);
+  if (hits.length) return noted({ ...out(policyHtml(hits.slice(0, 3)), "policy", hits[0].coverage >= 0.5), passages: hits });
   return noted(out(nothing(), "notfound", false));
 }
 
@@ -339,8 +351,8 @@ export function extraWords(q) {
 
 // Used by the wording help (ai.js): the same answers, reached from a known question type.
 export function policyAnswer(words) {
-  const hits = searchPolicy(words);
-  return hits.length ? out2(policyHtml(hits), "policy") : out2(nothing(), "notfound");
+  const hits = searchPolicy(words, 5);
+  return hits.length ? { ...out2(policyHtml(hits.slice(0, 3)), "policy"), passages: hits } : out2(nothing(), "notfound");
 }
 export function companyAnswer(words) {
   const html = nameSearch(words);
