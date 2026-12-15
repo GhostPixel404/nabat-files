@@ -23,9 +23,12 @@ const ICON_CASE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
 const ICON_ASK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/></svg>`;
 
-// The sidebar's own icon for a page, so the list matches the menu
-const navIcon = href => document.querySelector(`.side nav a[href="${href}"] svg`)?.outerHTML || ARROW;
-const adminShown = () => !document.getElementById("nav-admin")?.hidden;
+// The sidebar's own icon for a page, so the list matches the menu. Links may be written "#/metrics", "/#/metrics" or
+// "/metrics" (the Lovable app's router writes its own), so they are compared without the leading "/" and "#".
+const bare = h => (h || "").replace(/^[/#]+/, "");
+const navLink = href => [...document.querySelectorAll(".side nav a[href]")].find(a => bare(a.getAttribute("href")) === bare(href));
+const navIcon = href => navLink(href)?.querySelector("svg")?.outerHTML || ARROW;
+const adminShown = () => { const a = document.getElementById("nav-admin") || navLink("#/admin"); return !!a && !a.hidden && !a.closest("[hidden]"); };
 
 // What an exact ID points at, from the loaded files (IDs only)
 function caseItem(id) {
@@ -68,6 +71,9 @@ function arrange(found) {
 }
 
 let dlg, input, list, items = [], sel = 0, opener = null;
+// Where a chosen item goes. The local app changes the #/ address; the Lovable app passes its own go(), which turns
+// "#/case/APN-0018" into its own path.
+let go = href => { if (location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = href; };
 
 function draw() {
   const q = input.value.trim();
@@ -100,12 +106,11 @@ function choose(i) {
   if (!it || it.off) return;
   opener = null;          // the page that opens takes the focus, not the button that opened the box
   dlg.close();
-  if (location.hash === it.href) window.dispatchEvent(new HashChangeEvent("hashchange"));
-  else location.hash = it.href;
+  go(it.href);
 }
 
 export function openJump() {
-  if (document.body.classList.contains("signed-out") || !dlg || dlg.open) return;
+  if (document.body.classList.contains("signed-out") || !dlg?.isConnected || dlg.open) return;
   opener = document.activeElement;
   input.value = "";
   draw();
@@ -113,35 +118,46 @@ export function openJump() {
   input.focus();
 }
 
-export function initJump() {
+// The ⌘K label for this computer: "⌘K" on a Mac, "Ctrl K" elsewhere
+export const jumpKeyLabel = () => (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K");
+
+// Wires the box (dialog#jumpbox), ⌘K / Ctrl K and any #jump-open button. Returns a function that removes it all, so
+// it can be started again (the Lovable app starts it when its layout mounts). opts.go: see go above.
+let stop = null;
+export function initJump(opts = {}) {
+  stop?.();
   dlg = document.getElementById("jumpbox");
-  if (!dlg) return;
+  if (!dlg) return () => {};
+  if (typeof opts.go === "function") go = opts.go;
   input = dlg.querySelector("input");
   list = dlg.querySelector("#jump-list");
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  document.querySelectorAll("[data-jump-key]").forEach(k => (k.textContent = mac ? "⌘K" : "Ctrl K"));
-  input.addEventListener("input", draw);
+  const ac = new AbortController(), on = { signal: ac.signal };
+  document.querySelectorAll("[data-jump-key]").forEach(k => (k.textContent = jumpKeyLabel()));
+  input.addEventListener("input", draw, on);
   input.addEventListener("keydown", e => {
     if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
     else if (e.key === "Enter") { e.preventDefault(); choose(sel); }
-  });
+  }, on);
   list.addEventListener("mousemove", e => {
     const li = e.target.closest(".jump-item:not(.off)");
     if (!li || Number(li.dataset.i) === sel) return;
     sel = Number(li.dataset.i);
     list.querySelectorAll(".jump-item").forEach((x, n) => x.setAttribute("aria-selected", String(n === sel)));
     input.setAttribute("aria-activedescendant", `jump-opt-${sel}`);
-  });
-  list.addEventListener("click", e => { const li = e.target.closest(".jump-item"); if (li) choose(Number(li.dataset.i)); });
-  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });   // a click on the backdrop
-  dlg.addEventListener("close", () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); opener = null; });
+  }, on);
+  list.addEventListener("click", e => { const li = e.target.closest(".jump-item"); if (li) choose(Number(li.dataset.i)); }, on);
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); }, on);   // a click on the faded page
+  dlg.addEventListener("close", () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); opener = null; }, on);
   document.addEventListener("keydown", e => {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
-      if (document.body.classList.contains("signed-out")) return;
+      if (document.body.classList.contains("signed-out") || !dlg.isConnected) return;
       e.preventDefault();
       if (dlg.open) dlg.close(); else openJump();
     }
-  });
-  document.getElementById("jump-open")?.addEventListener("click", openJump);
+  }, on);
+  document.addEventListener("click", e => { if (e.target.closest?.("#jump-open")) openJump(); }, on);
+  const mine = () => { ac.abort(); if (dlg?.open) dlg.close(); if (stop === mine) stop = null; };
+  stop = mine;
+  return mine;
 }
