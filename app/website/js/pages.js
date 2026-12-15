@@ -6,7 +6,7 @@ import { esc, pct } from "./util.js";
 import { allPrechecks, CATEGORY, LANES, ROLES } from "./rules.js";
 import { searchPolicy } from "./search.js";
 import { statsAnswer } from "./chat.js";
-import { docCatchCard } from "./evidence.js";
+import { docCatchCard, slaEstimateCard } from "./evidence.js";
 import { latestCheck, OUTCOMES } from "./checks.js";
 import * as R from "./render.js";
 
@@ -194,7 +194,9 @@ export function metricsPage() {
       <div class="kpi kpi-approver"><div class="kpi-n">${DB.findings.length}</div><div>Compliance findings (historical)</div><div class="small muted">on ${DB.findingsByApp.size} applications</div></div>
       <a class="kpi kpi-fix" href="#/attention"><div class="kpi-n">${flaggedSet.size} / ${all.length}</div><div>Applications flagged by the precheck</div><div class="small muted">at least one flag; opens the worklist</div></a>
     </div>
-    ${statsAnswer("how many applications 72 hours findings flags") || ""}
+    ${statsAnswer("72 hours") || ""}
+    ${slaEstimateCard()}
+    ${statsAnswer("findings flags") || ""}
     <div class="bento">
       <section class="tile dark span-5"><h2 class="tile-title">Catch rate — retrospective</h2>
         <p class="tile-big">${caught} of ${fa.size}</p>

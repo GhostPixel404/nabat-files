@@ -666,6 +666,21 @@ export const TESTS = [
 
   // ---------------- Questions across applications ----------------
   {
+    group: "Across applications", title: "The 72-hour estimate adds up, and counts only files whose every request and finding the precheck flags",
+    input: "Every application with a recorded met_72h_from_first_sent, its further document requests and its Compliance findings",
+    expect: "The recorded rate matches a direct count; every missed file is counted once; the estimate sits between the recorded rate and the ceiling; each counted file has all its requests and findings flagged and fits 72 hours.",
+    refs: [D07_4], source: "applications.csv, document_requests.csv, compliance_findings.csv",
+    run() {
+      const e = slaEstimate();
+      const f = DB.applications.filter(a => a.met_72h_from_first_sent), fy = f.filter(a => a.met_72h_from_first_sent === "Yes").length;
+      const parts = e.allCaught + e.someCaught + e.noneCaught + e.noRework === e.missed && e.withRework + e.noRework === e.missed;
+      const order = e.met <= e.met + e.counted.length && e.met + e.counted.length <= e.met + e.ceiling && e.met + e.ceiling <= e.total;
+      const bad = e.counted.filter(x => x.caught !== x.items || x.estHours > 72);
+      const pass = e.total === f.length && e.met === fy && parts && order && !bad.length;
+      return { pass, result: `Recorded ${e.met} of ${e.total} (direct count ${fy} of ${f.length}); missed ${e.missed} = ${e.allCaught} all flagged + ${e.someCaught} partly + ${e.noneCaught} none + ${e.noRework} with no rework; estimate ${e.met + e.counted.length}, ceiling ${e.met + e.ceiling}; ${bad.length} counted files fail the conditions.` };
+    },
+  },
+  {
     group: "Across applications", title: "Filter counts and averages match a direct count of the CSV",
     input: "Chat: “applications incorporated in Saudi Arabia”, “applications with receipts over AED 5 million”, “average value sent for investment funds”",
     expect: "Each number equals the same count or average worked out here straight from the CSV columns.", refs: [], source: "applications.csv, preapplication_forms.csv",
@@ -995,6 +1010,76 @@ export function docCatchCard() {
     <p>The other way round: of the <b>${fmt(c.flaggedDocs)}</b> documents the precheck flags, the service officer accepted <b>${fmt(c.accepted)}</b>${c.accepted ? ` (flagged as: ${esc(c.acceptedCodes.map(k => DOC_WORDS[k] || k).join("; "))}), on ${c.acceptedApps} applications; on <b>${c.legalFinding}</b> of those applications, Compliance later recorded “Legal name differs from the trade license”` : ""}.
     Flags about the application rather than one document: required documents not in the register on <b>${c.missingApps}</b> applications, and an unclear fund document set on <b>${c.fundApps}</b>.</p>
     ${R.references([R.fileLink("H06", "reason, document_id"), R.fileLink("H05", "readable, sent_at, issue_date, expiry_date, language, certified_translation, name_on_document"), R.refLink(REF.d07_3)])}</div>`;
+}
+
+// The 72-hour promise from first sent: a retrospective estimate of how many more files could have met it if the
+// issues the precheck flags had been fixed before the file was first sent. Evaluation only (CLAUDE.md §7.4): the
+// precheck never reads the requests or findings, but it was written knowing them, so this is a best case, not a result.
+// Method, stated on the card:
+// - Missed files with no further document request and no finding are not counted (Nabat's checks can't change them).
+// - A missed file counts only when the precheck flags every one of its requests (the same document, related check)
+//   and every one of its findings (related check). Files caught in part count as still missed.
+// - Its time without the rework = hours from a complete file to an open account + the median time a file with no
+//   rework took from first sent to a complete file. It counts when that is 72 hours or less.
+const hrs = v => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+export function slaEstimate() {
+  const all = allPrechecks(), byId = new Map(all.map(r => [r.app.application_id, r]));
+  const flagsOf2 = r => r.items.filter(i => i.category !== "NOT_CHECKED" && i.category !== "INFO");
+  const reqCaught = (r, q) => { const rel = DOC_RELATED[q.reason]; return !!(r && rel) && r.items.some(i => rel.codes.includes(i.code) && (i.docs || []).includes(q.document_id)); };
+  const findCaught = (r, f) => { const rel = RELATED[f.finding_type]; return !!(r && rel) && flagsOf2(r).some(rel.test); };
+  const apps = DB.applications.filter(a => a.met_72h_from_first_sent);
+  const work = a => ({ reqs: DB.docRequestsByApp?.get(a.application_id) || [], finds: DB.findingsByApp.get(a.application_id) || [] });
+  // Typical time from first sent to a complete file, for files with no request and no finding
+  const gaps = apps.filter(a => { const w = work(a); return !w.reqs.length && !w.finds.length; })
+    .map(a => { const t = hrs(a.hours_first_sent_to_open), c = hrs(a.hours_complete_file_to_open); return t == null || c == null ? null : t - c; })
+    .filter(x => x != null).sort((x, y) => x - y);
+  const at = q => gaps.length ? gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] : null;
+  const median = at(0.5), p90 = at(0.9);
+  const missed = apps.filter(a => a.met_72h_from_first_sent === "No");
+  const e = { total: apps.length, met: apps.length - missed.length, missed: missed.length, cleanFiles: gaps.length, median, p90,
+    withRework: 0, noRework: 0, allCaught: 0, someCaught: 0, noneCaught: 0, ceiling: 0, counted: [], countedP90: 0,
+    requests: 0, requestsCaught: 0, findings: 0, findingsCaught: 0 };
+  for (const a of missed) {
+    const w = work(a), items = w.reqs.length + w.finds.length;
+    if (!items) { e.noRework++; continue; }
+    e.withRework++;
+    const r = byId.get(a.application_id);
+    const rc = w.reqs.filter(q => reqCaught(r, q)).length, fc = w.finds.filter(f => findCaught(r, f)).length;
+    e.requests += w.reqs.length; e.requestsCaught += rc; e.findings += w.finds.length; e.findingsCaught += fc;
+    const c = hrs(a.hours_complete_file_to_open), estHours = c == null || median == null ? Infinity : c + median;
+    if (estHours <= 72) e.ceiling++;
+    if (rc + fc === items) {
+      e.allCaught++;
+      if (estHours <= 72) e.counted.push({ id: a.application_id, items, caught: rc + fc, estHours });
+      if (c != null && p90 != null && c + p90 <= 72) e.countedP90++;
+    } else if (rc + fc) e.someCaught++; else e.noneCaught++;
+  }
+  return e;
+}
+
+export function slaEstimateCard() {
+  const e = slaEstimate();
+  if (!e.total) return "";
+  const h = x => (x == null ? "—" : `${x.toFixed(1)} working hours`);
+  const est = e.met + e.counted.length, top = e.met + e.ceiling;
+  return `<div class="card"><div class="card-title">72 hours from first sent — retrospective estimate</div>
+    <p class="ev-warn"><b>Read this first.</b> This is an estimate, not a result: Nabat has not been used on live applications, and the precheck was written after seeing these requests and findings, so it is a best case (Nabat design rule, CLAUDE.md §7.4). The precheck itself never reads them. The real change can only be measured on new applications.</p>
+    <p>The historical record shows <b>${fmt(e.met)} of ${fmt(e.total)}</b> applications (${pct(e.met, e.total)}) with an account open within 72 working hours of first sending documents. If the issues the precheck flags had been fixed before the file was first sent, an estimated <b>${fmt(est)} of ${fmt(e.total)}</b> (${pct(est, e.total)}) could have met it.</p>
+    ${R.bars([
+      { label: "Recorded (historical)", n: e.met, of: e.total, shown: `${fmt(e.met)} / ${fmt(e.total)}`, note: pct(e.met, e.total) },
+      { label: "Estimate: issues the precheck flags fixed before sending", n: est, of: e.total, shown: `${fmt(est)} / ${fmt(e.total)}`, note: pct(est, e.total) },
+      { label: "Ceiling: no document asked for again and no finding", n: top, of: e.total, shown: `${fmt(top)} / ${fmt(e.total)}`, note: pct(top, e.total) },
+    ])}
+    <p class="small"><b>How it is worked out.</b></p>
+    <ol class="small">
+      <li>${fmt(e.total)} applications have a recorded value for “met 72 hours from first sent”; ${fmt(e.met)} met it and ${fmt(e.missed)} did not.</li>
+      <li>Of the ${fmt(e.missed)}, <b>${fmt(e.withRework)}</b> had at least one document asked for again or a Compliance finding. The other <b>${fmt(e.noRework)}</b> had neither, and also missed 72 hours from a complete file, so the precheck can't change them.</li>
+      <li>For <b>${fmt(e.allCaught)}</b> of the ${fmt(e.withRework)}, the precheck flags every one of their further document requests (the same document, with the related check) and every one of their findings (a related check). ${fmt(e.someCaught)} are flagged in part and ${fmt(e.noneCaught)} not at all; both are counted as still missing 72 hours. Across the ${fmt(e.withRework)}: ${fmt(e.requestsCaught)} of ${fmt(e.requests)} requests and ${fmt(e.findingsCaught)} of ${fmt(e.findings)} findings flagged.</li>
+      <li>Time without the rework: the recorded hours from a complete file to an open account, plus the time a file with no request or finding took from first sent to a complete file (median ${h(e.median)}, across ${fmt(e.cleanFiles)} files). For <b>${fmt(e.counted.length)}</b> of the ${fmt(e.allCaught)} that is 72 hours or less. With the slower 90th percentile (${h(e.p90)}) it is ${fmt(e.countedP90)}.</li>
+      <li>Estimate: ${fmt(e.met)} + ${fmt(e.counted.length)} = ${fmt(est)} of ${fmt(e.total)}. Ceiling, if no file had any request or finding: ${fmt(e.met)} + ${fmt(e.ceiling)} = ${fmt(top)}.</li>
+    </ol>
+    <p class="muted small">Assumes the applicant fixes each flagged issue before sending and that doing so adds no time. A flag is a prompt for a person to check, not a decision; the service officer and Compliance still decide every document and file. Hours are the recorded working hours (Monday to Friday). Whether a file is “complete” is the service officer's call (Eligibility policy §4).</p>
+    ${R.references([R.fileLink("H02", "met_72h_from_first_sent, met_72h_from_complete_file, hours_first_sent_to_open, hours_complete_file_to_open"), R.fileLink("H06", "reason, document_id"), R.fileLink("H03", "finding_type"), R.refLink(D07_4)])}</div>`;
 }
 
 // The whole page. The local app and the Lovable app both call this with the element to fill.

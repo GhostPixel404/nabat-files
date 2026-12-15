@@ -71,8 +71,8 @@ function arrange(found) {
 }
 
 let dlg, input, list, items = [], sel = 0, opener = null;
-// Where a chosen item goes. The local app changes the #/ address; the Lovable app passes its own go(), which turns
-// "#/case/APN-0018" into its own path.
+// Where a chosen item goes: by default the #/ address changes, like the engine's own links. (The Lovable app turns a
+// changed #/ address into its own path.) A host app may pass its own go() to initJump instead.
 let go = href => { if (location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = href; };
 
 function draw() {
