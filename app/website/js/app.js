@@ -13,6 +13,7 @@ import * as P from "./pages.js";   // landing, Ask welcome, page headers, Policy
 import { INTRO, SEND_ICON } from "./pages.js";
 import { renderEvidence, declinedCard } from "./evidence.js";
 import { initAppearance, initSideToggle } from "./theme.js";
+import { initJump } from "./jump.js";
 
 const $ = s => document.querySelector(s);
 const main = () => $("#main");
@@ -477,6 +478,7 @@ $("#signout").addEventListener("click", async () => {
   const reopened = reopenedAfterLeaving();                 // back after Nabat was closed: sign in again
   initAppearance();
   initSideToggle();
+  initJump();
   try {
     SERVER = await serverStatus();
     ACCOUNTS = !!(await accountsSettings());

@@ -51,6 +51,7 @@
       <form class="jump" id="jump" role="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="jumpq" autocomplete="off" placeholder="Open a case: APN-0018 or AP-0042" aria-label="Open a case by application or applicant ID">
+        <button type="button" class="jump-key" id="jump-open" title="Quick jump: a case, a page or a question"><kbd data-jump-key>⌘K</kbd><span class="sr">Quick jump</span></button>
       </form>
       <div class="banner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 8.2 8 9 4.6-.8 8-4.6 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>Preliminary, rule-based results. A human makes every decision.</div>
       <div class="appearance" role="group" aria-label="Appearance">
@@ -65,6 +66,13 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog class="jumpbox" id="jumpbox" aria-label="Quick jump">
+    <div class="jumpbox-field">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="text" role="combobox" aria-expanded="false" aria-controls="jump-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Nabat Search" aria-label="Search: a case ID, a page or a question">
+    </div>
+    <div class="jumpbox-results" id="jump-list" role="listbox" aria-label="Results" hidden></div>
+  </dialog>
   <script>
     // Nabat needs its local server. Opened as a file (double-clicking index.html), the browser
     // blocks the scripts and data files, so explain how to start it instead of loading forever.

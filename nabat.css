@@ -178,6 +178,66 @@ nav a.active svg { background: #fff; color: var(--nb-forest); stroke: var(--nb-f
 .jump svg { position: absolute; left: 16px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); fill: none; stroke: var(--nb-muted); stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
 .jump input { width: 100%; min-height: 0; height: 44px; padding: 0 18px 0 42px; border-radius: 999px; background: var(--nb-surface); border-color: transparent; box-shadow: var(--nb-sh-1); font-size: 14px; }
 .jump input:hover { background: var(--nb-surface); }
+.jump input { padding-right: 64px; }
+/* The ⌘K hint inside the case box opens the quick-jump box (js/jump.js) */
+.jump-key { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); min-height: 0; height: 30px; padding: 0 9px; border-radius: 999px; background: var(--nb-fill); color: var(--nb-muted); }
+.jump-key:hover { background: var(--nb-surface-3); color: var(--nb-ink); }
+.jump-key:active { transform: translateY(-50%) scale(.97); }
+.jump-key kbd, .jumpbox kbd { font: 600 11.5px/1 inherit; font-family: inherit; letter-spacing: .02em; }
+
+/* Quick jump (⌘K / Ctrl K), in the manner of a desktop search bar: a frosted-glass bar floating over the page, which
+   fades back behind it. Results appear below the field as you type, grouped, with coloured tiles and a
+   solid highlight on the chosen row. */
+.jumpbox {
+  width: min(680px, calc(100vw - 32px)); max-height: min(600px, calc(100dvh - 18vh - 24px)); margin: 18vh auto auto; padding: 0;
+  border: 1px solid light-dark(rgba(255, 255, 255, .75), rgba(255, 255, 255, .12)); border-radius: 26px; color: var(--nb-ink); overflow: hidden;
+  background: light-dark(rgba(255, 253, 248, .8), rgba(32, 29, 24, .76));
+  -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7);
+  box-shadow: 0 28px 80px light-dark(rgba(40, 30, 15, .24), rgba(0, 0, 0, .6)), 0 0 0 .5px light-dark(rgba(58, 44, 22, .14), rgba(0, 0, 0, .7)), inset 0 1px 0 var(--nb-gloss);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .jumpbox { background: var(--nb-surface); } }
+.jumpbox[open] { display: flex; flex-direction: column; animation: jump-in .2s var(--nb-ease); }
+/* Behind the box the page fades back (paler in light, darker in dark) and softens, so the results don't sit on busy
+   content. Plain colours, not tokens: in some browsers ::backdrop doesn't inherit the page's variables or color-scheme. */
+.jumpbox::backdrop { background: rgba(243, 238, 229, .62); -webkit-backdrop-filter: blur(6px) saturate(.9); backdrop-filter: blur(6px) saturate(.9); }
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) .jumpbox::backdrop { background: rgba(10, 9, 7, .62); } }
+html[data-theme="dark"] .jumpbox::backdrop { background: rgba(10, 9, 7, .62); }
+.jumpbox[open]::backdrop { animation: jump-fade .22s ease-out; }
+@keyframes jump-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes jump-in { from { opacity: 0; transform: scale(.97) translateY(-6px); } to { opacity: 1; transform: none; } }
+.jumpbox-field { display: flex; align-items: center; gap: 14px; padding: 14px 22px; }
+.jumpbox-field svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--nb-muted); stroke-width: 2.1; stroke-linecap: round; }
+.jumpbox-field input {
+  flex: 1; min-width: 0; min-height: 0; height: 42px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 24px; font-weight: 300; letter-spacing: -.01em; color: var(--nb-ink);
+}
+.jumpbox-field input::placeholder { color: light-dark(rgba(28, 25, 21, .42), rgba(242, 237, 227, .4)); }
+.jumpbox-field input:hover, .jumpbox-field input:focus, .jumpbox-field input:focus-visible { background: transparent; outline: none; box-shadow: none; }
+.jumpbox-results { overflow-y: auto; padding: 4px 8px 10px; border-top: 1px solid light-dark(rgba(58, 44, 22, .1), rgba(255, 248, 232, .08)); }
+.jump-group { padding: 10px 12px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; color: var(--nb-muted); }
+.jump-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; padding: 6px 10px; border-radius: 10px; cursor: default; }
+.jump-text { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; min-width: 0; }
+.jump-title { font-size: 14.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jump-note { flex: none; font-size: 12.5px; color: var(--nb-muted); white-space: nowrap; }
+.jump-item.top { grid-template-columns: 40px minmax(0, 1fr); gap: 14px; min-height: 56px; padding: 8px 10px; }
+.jump-item.top .jump-text { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+.jump-item.top .jump-title { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.jump-item.top .jump-tile { width: 40px; height: 40px; border-radius: 11px; }
+.jump-item.top .jump-tile svg { width: 21px; height: 21px; }
+.jump-item[aria-selected="true"] { background: var(--nb-brand-fill); color: var(--nb-on-brand); }
+.jump-item[aria-selected="true"] .jump-note { color: rgba(255, 255, 255, .8); }
+.jump-item.off { opacity: .55; }
+/* Coloured tiles, one colour per kind of result */
+.jump-tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.jump-tile svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jump-tile.k-case { background: linear-gradient(160deg, #ecd9ae, #c9a565); color: #2b2213; }
+.jump-tile.k-page { background: linear-gradient(160deg, #3a7a5e, #1a3a2c); color: #f2ede3; }
+.jump-tile.k-ask { background: linear-gradient(160deg, #3b352c, #16130f); color: #e8d3a6; }
+.jump-tile.k-search { background: linear-gradient(160deg, #9a9284, #5f584c); color: #fffdf8; }
+.jump-item[aria-selected="true"] .jump-tile { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.jump-empty { margin: 0; padding: 16px 12px; color: var(--nb-muted); font-size: 14px; }
+@media (max-width: 560px) { .jumpbox { margin-top: 10px; border-radius: 22px; } .jumpbox-field { padding: 10px 16px; } .jumpbox-field input { font-size: 20px; } .jump-key { height: 36px; right: 4px; padding: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .jumpbox[open], .jumpbox[open]::backdrop { animation: none; } }
 .banner { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border-radius: 999px; background: var(--nb-surface); box-shadow: var(--nb-sh-1); font-size: 12.5px; font-weight: 500; color: var(--nb-ink-2); white-space: nowrap; }
 .banner svg { width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: var(--nb-pop); fill: none; stroke: var(--nb-pop-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
