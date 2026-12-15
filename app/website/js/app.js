@@ -12,7 +12,7 @@ import * as R from "./render.js";
 import * as P from "./pages.js";   // landing, Ask welcome, page headers, Policy library and Metrics (shared with Lovable)
 import { INTRO, SEND_ICON } from "./pages.js";
 import { renderEvidence, declinedCard } from "./evidence.js";
-import { initAppearance } from "./theme.js";
+import { initAppearance, initSideToggle } from "./theme.js";
 
 const $ = s => document.querySelector(s);
 const main = () => $("#main");
@@ -476,6 +476,7 @@ $("#signout").addEventListener("click", async () => {
   window.__nabatStarted = true;  // stops the "how to start" notice in index.html
   const reopened = reopenedAfterLeaving();                 // back after Nabat was closed: sign in again
   initAppearance();
+  initSideToggle();
   try {
     SERVER = await serverStatus();
     ACCOUNTS = !!(await accountsSettings());
