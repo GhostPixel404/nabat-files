@@ -9,8 +9,16 @@ import { statsAnswer } from "./chat.js";
 import { docCatchCard, slaEstimateCard } from "./evidence.js";
 import { latestCheck, OUTCOMES } from "./checks.js";
 import * as R from "./render.js";
+import { authenticatorStep, checkCode } from "./auth.js";
+import { wireCodeForm } from "./accounts.js";
 
 const LOGO = new URL("../img/logo.svg", import.meta.url).href;
+// The QR code on the landing page opens the GitHub site (its first page forwards to the app), so an audience can
+// follow on their phones. Its dark modules, 33 by 33, as one path (made with macOS CoreImage, checked by decoding it
+// back to this address). If the address changes, the code must be made again: Checkpoint3/Nabat_App_QR.png and .svg
+// hold the same code.
+const APP_QR_URL = "https://ghostpixel404.github.io/nabat-files/";
+const APP_QR = "M0 0h7v1h-7zM8 0h2v1h-2zM12 0h2v1h-2zM16 0h4v1h-4zM22 0h2v1h-2zM26 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM11 1h1v1h-1zM13 1h1v1h-1zM18 1h1v1h-1zM20 1h4v1h-4zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM10 2h1v1h-1zM15 2h1v1h-1zM17 2h1v1h-1zM19 2h4v1h-4zM24 2h1v1h-1zM26 2h1v1h-1zM28 2h3v1h-3zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM11 3h2v1h-2zM14 3h1v1h-1zM16 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM26 3h1v1h-1zM28 3h3v1h-3zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h3v1h-3zM13 4h2v1h-2zM20 4h1v1h-1zM23 4h1v1h-1zM26 4h1v1h-1zM28 4h3v1h-3zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM17 5h4v1h-4zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h7v1h-7zM8 7h1v1h-1zM11 7h2v1h-2zM17 7h1v1h-1zM20 7h1v1h-1zM24 7h1v1h-1zM0 8h1v1h-1zM2 8h2v1h-2zM5 8h3v1h-3zM9 8h4v1h-4zM14 8h1v1h-1zM16 8h6v1h-6zM23 8h2v1h-2zM26 8h1v1h-1zM29 8h1v1h-1zM31 8h2v1h-2zM0 9h2v1h-2zM4 9h2v1h-2zM9 9h1v1h-1zM18 9h2v1h-2zM21 9h1v1h-1zM23 9h1v1h-1zM26 9h2v1h-2zM29 9h2v1h-2zM32 9h1v1h-1zM2 10h3v1h-3zM6 10h2v1h-2zM11 10h2v1h-2zM14 10h1v1h-1zM17 10h1v1h-1zM20 10h1v1h-1zM23 10h7v1h-7zM31 10h2v1h-2zM1 11h2v1h-2zM7 11h1v1h-1zM10 11h1v1h-1zM13 11h4v1h-4zM18 11h2v1h-2zM23 11h1v1h-1zM25 11h3v1h-3zM29 11h1v1h-1zM31 11h2v1h-2zM1 12h1v1h-1zM3 12h1v1h-1zM6 12h1v1h-1zM8 12h2v1h-2zM11 12h2v1h-2zM15 12h1v1h-1zM18 12h1v1h-1zM21 12h1v1h-1zM24 12h2v1h-2zM27 12h3v1h-3zM31 12h2v1h-2zM5 13h1v1h-1zM8 13h2v1h-2zM13 13h1v1h-1zM16 13h3v1h-3zM21 13h2v1h-2zM27 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM3 14h1v1h-1zM5 14h2v1h-2zM8 14h1v1h-1zM10 14h1v1h-1zM12 14h1v1h-1zM15 14h4v1h-4zM22 14h1v1h-1zM24 14h1v1h-1zM26 14h4v1h-4zM0 15h1v1h-1zM3 15h1v1h-1zM8 15h2v1h-2zM11 15h3v1h-3zM16 15h1v1h-1zM19 15h8v1h-8zM28 15h3v1h-3zM1 16h2v1h-2zM4 16h1v1h-1zM6 16h2v1h-2zM10 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM18 16h2v1h-2zM21 16h6v1h-6zM28 16h3v1h-3zM2 17h1v1h-1zM4 17h2v1h-2zM7 17h2v1h-2zM10 17h1v1h-1zM12 17h4v1h-4zM17 17h1v1h-1zM21 17h1v1h-1zM23 17h4v1h-4zM28 17h2v1h-2zM31 17h2v1h-2zM0 18h2v1h-2zM6 18h3v1h-3zM10 18h1v1h-1zM13 18h5v1h-5zM22 18h1v1h-1zM26 18h3v1h-3zM30 18h2v1h-2zM0 19h1v1h-1zM3 19h2v1h-2zM7 19h1v1h-1zM12 19h2v1h-2zM16 19h1v1h-1zM21 19h1v1h-1zM24 19h3v1h-3zM28 19h1v1h-1zM31 19h1v1h-1zM0 20h1v1h-1zM4 20h1v1h-1zM6 20h2v1h-2zM9 20h2v1h-2zM13 20h2v1h-2zM18 20h3v1h-3zM23 20h2v1h-2zM29 20h2v1h-2zM32 20h1v1h-1zM0 21h1v1h-1zM7 21h1v1h-1zM10 21h2v1h-2zM15 21h1v1h-1zM17 21h2v1h-2zM23 21h1v1h-1zM26 21h2v1h-2zM30 21h1v1h-1zM32 21h1v1h-1zM2 22h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM11 22h1v1h-1zM16 22h2v1h-2zM23 22h4v1h-4zM29 22h4v1h-4zM1 23h1v1h-1zM8 23h2v1h-2zM11 23h2v1h-2zM16 23h1v1h-1zM18 23h2v1h-2zM22 23h1v1h-1zM24 23h1v1h-1zM26 23h4v1h-4zM31 23h1v1h-1zM0 24h1v1h-1zM4 24h1v1h-1zM6 24h6v1h-6zM13 24h1v1h-1zM15 24h3v1h-3zM20 24h1v1h-1zM22 24h1v1h-1zM24 24h5v1h-5zM31 24h2v1h-2zM8 25h2v1h-2zM12 25h9v1h-9zM23 25h2v1h-2zM28 25h2v1h-2zM0 26h7v1h-7zM8 26h3v1h-3zM12 26h1v1h-1zM14 26h1v1h-1zM16 26h1v1h-1zM19 26h1v1h-1zM22 26h3v1h-3zM26 26h1v1h-1zM28 26h1v1h-1zM31 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM10 27h4v1h-4zM15 27h1v1h-1zM20 27h5v1h-5zM28 27h5v1h-5zM0 28h1v1h-1zM2 28h3v1h-3zM6 28h1v1h-1zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h2v1h-2zM17 28h1v1h-1zM19 28h2v1h-2zM23 28h6v1h-6zM30 28h2v1h-2zM0 29h1v1h-1zM2 29h3v1h-3zM6 29h1v1h-1zM8 29h1v1h-1zM10 29h5v1h-5zM18 29h3v1h-3zM27 29h1v1h-1zM31 29h2v1h-2zM0 30h1v1h-1zM2 30h3v1h-3zM6 30h1v1h-1zM8 30h1v1h-1zM10 30h2v1h-2zM13 30h2v1h-2zM19 30h1v1h-1zM21 30h2v1h-2zM26 30h2v1h-2zM29 30h2v1h-2zM0 31h1v1h-1zM6 31h1v1h-1zM9 31h2v1h-2zM12 31h2v1h-2zM15 31h3v1h-3zM19 31h1v1h-1zM22 31h4v1h-4zM27 31h2v1h-2zM32 31h1v1h-1zM0 32h7v1h-7zM8 32h2v1h-2zM13 32h1v1h-1zM15 32h4v1h-4zM21 32h1v1h-1zM23 32h1v1h-1zM25 32h1v1h-1zM28 32h3v1h-3z";
 
 // ---------- Ask Nabat: the welcome before the first question ----------
 export const INTRO = `Ask me about an application (for example <b>APN-0018</b>), a specific detail, the applications that need attention, or a policy question.
@@ -232,7 +240,8 @@ export function aboutHero() {
 }
 
 // ---------- Landing page (before sign-in) ----------
-// Fixed words only: no case data is shown before sign-in. The sign-in card goes into .signin-slot in the hero.
+// Fixed words only: no case data is shown before sign-in. The sign-in card goes into .signin-slot in the hero's right
+// column (.land-side), with the QR code that opens Nabat on a phone under it.
 // Buttons scroll within the page (no #anchors, because the address's # is the app's router).
 // Dunes at the foot of the landing hero: far ridges lit by the beams, a dark middle dune, and a front dune in the
 // page colour so the hero flows into the page below. Decorative only.
@@ -264,12 +273,12 @@ export const landingHtml = () => `
       <div class="land-ctas"><button type="button" class="btn primary" data-signin>Sign in to start</button><button type="button" class="btn ghost" data-scroll="land-checks">See what it catches</button></div>
       <ul class="land-proof"><li><b>6</b><span>kinds of issue it looks for</span></li><li><b>16</b><span>source files, and nothing else</span></li><li><b>0</b><span>decisions made by Nabat</span></li></ul>
     </div>
-    <div class="signin-slot"></div>
+    <div class="land-side">
+      <div class="signin-slot"></div>
+      <div class="land-qr"><svg viewBox="-4 -4 41 41" role="img" aria-label="QR code that opens Nabat on a phone"><rect x="-4" y="-4" width="41" height="41" rx="4.5"/><path d="${APP_QR}"/></svg>
+        <p><b>On your phone?</b><span>Scan to open Nabat.</span><span class="land-qr-url">${APP_QR_URL.replace(/^https:\/\//, "").replace(/\/$/, "").split("/").map(part => `<i>${part}</i>`).join("<wbr>/")}</span></p></div>
+    </div>
     <div class="land-dunes" aria-hidden="true">${DUNE_SCENE}</div>
-    <button class="land-motion" type="button" hidden aria-pressed="false" aria-label="Pause the moving light" title="Pause the moving light">
-      <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1"/><rect x="9.4" y="3" width="2.6" height="10" rx="1"/></svg>
-      <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6c0 .5.6.8 1 .5l7-4.8c.4-.3.4-.8 0-1L6 2.7c-.4-.3-1 0-1 .5z"/></svg>
-    </button>
   </section>
 
   <section class="land-sec" id="land-checks">
@@ -325,9 +334,9 @@ export const landingHtml = () => `
 
 // The landing's light beams: wide bands of warm light across a night sky, drawn by a small WebGL shader written for
 // Nabat. Pulses of light travel down each band, the bands drift slowly sideways and the glow breathes. The light is
-// kept calmer behind the text on the left so it stays readable. It pauses when the hero is off screen, the tab is
-// hidden or staff press the pause button (remembered on this computer), draws one still frame for people who ask for
-// reduced motion, and falls back to a still CSS picture without WebGL. The top bar turns light once it leaves the hero.
+// kept calmer behind the text on the left so it stays readable. It stops when the hero is off screen or the tab is
+// hidden, draws one still frame for people who ask for reduced motion, and falls back to a still CSS picture without
+// WebGL. The top bar turns light once it leaves the hero.
 const BEAM_VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 const BEAM_FRAG = `precision highp float;
 uniform vec2 uR; uniform float uT; uniform vec4 uC;   // uC: the text block, in pixels (left, bottom, right, top)
@@ -381,10 +390,8 @@ function lightBeams(canvas) {
   let boxDirty = true;
   if (copy && "ResizeObserver" in window) new ResizeObserver(() => { boxDirty = true; }).observe(copy);
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const KEY = "nabat-landing-motion";
-  let paused = false;
-  try { paused = localStorage.getItem(KEY) === "paused"; } catch {}
-  let raf = 0, onScreen = true, shown = 0, last = 0;   // shown: seconds of motion so far, so a pause holds the picture
+  try { localStorage.removeItem("nabat-landing-motion"); } catch {}   // the choice the old pause button kept
+  let raf = 0, onScreen = true, shown = 0, last = 0;   // shown: seconds of motion so far, so a stop holds the picture
   const draw = now => {
     const scale = Math.min(window.devicePixelRatio || 1, 1.5) * 0.8;
     const w = Math.max(1, Math.round(canvas.clientWidth * scale)), h = Math.max(1, Math.round(canvas.clientHeight * scale));
@@ -402,34 +409,20 @@ function lightBeams(canvas) {
   const loop = now => {
     raf = 0;
     if (!canvas.isConnected) return;
-    if (last && !paused) shown += Math.min(now - last, 100) / 1000;
+    if (last) shown += Math.min(now - last, 100) / 1000;
     last = now;
     draw(now);
-    if (!still && !paused && onScreen && !document.hidden) raf = requestAnimationFrame(loop);
+    if (!still && onScreen && !document.hidden) raf = requestAnimationFrame(loop);
     else last = 0;
   };
   const kick = () => { if (!raf && canvas.isConnected) raf = requestAnimationFrame(loop); };
   if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) kick(); }).observe(canvas);
   document.addEventListener("visibilitychange", kick);
   window.addEventListener("resize", kick);
-  const btn = hero?.querySelector(".land-motion");
-  if (btn && !still) {
-    const label = () => {
-      const text = paused ? "Play the moving light" : "Pause the moving light";
-      btn.setAttribute("aria-pressed", String(paused)); btn.setAttribute("aria-label", text); btn.title = text;
-      btn.classList.toggle("is-paused", paused);
-    };
-    btn.hidden = false; label();
-    btn.addEventListener("click", () => {
-      paused = !paused; label();
-      try { paused ? localStorage.setItem(KEY, "paused") : localStorage.removeItem(KEY); } catch {}
-      kick();
-    });
-  }
   kick();
   canvas.classList.add("is-on");
 }
-// Runs the landing page: the light beams, the pause button, the top bar's colour and the page's own buttons
+// Runs the landing page: the light beams, the top bar's colour and the page's own buttons
 // ("What it catches" and the others scroll within the page; "Sign in" brings the sign-in card into view).
 export function wireLanding(wrap) {
   if (!wrap) return;
@@ -448,4 +441,38 @@ export function wireLanding(wrap) {
   }
   const canvas = wrap.querySelector(".land-beams");
   if (canvas) lightBeams(canvas);
+}
+
+// ---------- Authenticator app: the code step at sign-in ----------
+// Shown in the sign-in card's place after the password (or after an emailed link), by the local app and the Lovable
+// app alike, for someone who has turned on an authenticator app (on the Your account page): they type its current
+// 6-digit code. getToken() returns the session's access token; onVerified(session) receives the sign-in service's new
+// session once a code is right (null when no code is needed: no authenticator app, or the code already passed);
+// onCancel() signs out and goes back to the sign-in screen.
+const SIGNIN_FOOT = `<p class="signin-note">Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</p>`;
+const CODE_FIELD = `<label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required spellcheck="false"></label>
+  <div class="signin-err" role="alert" hidden></div>`;
+const CANCEL = `<p class="signin-links"><button type="button" class="linkbtn" data-cancel>Use a different account</button></p>`;
+
+export async function showAuthenticator(slot, { getToken, email = "", onVerified, onCancel } = {}) {
+  const card = body => `<form class="signin-card mfa-card" novalidate><img src="${LOGO}" width="56" height="56" alt="">${body}${SIGNIN_FOOT}</form>`;
+  const wireCancel = () => slot.querySelector("[data-cancel]")?.addEventListener("click", () => onCancel?.());
+  slot.innerHTML = card(`<div><h2>One more step</h2><p class="muted">Checking your account…</p></div>`);
+  let step;
+  try {
+    step = await authenticatorStep(await getToken());
+  } catch (e) {
+    slot.innerHTML = card(`<div><h2>One more step</h2><p class="muted">Nabat couldn't finish signing you in.</p></div>
+      <div class="signin-err" role="alert">${esc(e.message)}</div>${CANCEL.replace("Use a different account", "Back to sign in")}`);
+    return wireCancel();
+  }
+  if (!step) return onVerified?.(null);
+  const who = email ? ` (${esc(email)})` : "";
+  slot.innerHTML = card(`<div><h2>Enter your code</h2><p class="muted">You've turned on an authenticator app. Open it and type the <span class="nb">6-digit</span> code it shows for Nabat${who}.</p></div>
+      ${CODE_FIELD}<button type="submit" class="primary">Sign in</button>${CANCEL}
+      <p class="signin-help">Lost your phone or changed apps? Ask the admin to reset your authenticator. You can then sign in with your password and turn it on again in Your account.</p>`);
+  wireCancel();
+  const form = slot.querySelector("form");
+  form.code.focus({ preventScroll: true });
+  wireCodeForm(form, async code => checkCode(await getToken(), step.factorId, code), session => onVerified?.(session));
 }

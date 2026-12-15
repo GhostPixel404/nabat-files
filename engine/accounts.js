@@ -5,7 +5,7 @@
 // not this code, decide who may see or change what: only the admin can read the log or change the staff list.
 import { esc } from "./util.js";
 import { ROLES } from "./rules.js";
-import { account, accountsSettings, accessToken } from "./auth.js";
+import { account, accountsSettings, accessToken, authenticatorStatus, startEnrolment, checkCode, turnOffAuthenticator, useVerifiedSession } from "./auth.js";
 
 export const ACTIONS = ["Signed in", "Account created", "Review saved", "Staff added", "Staff changed", "Staff removed", "Case opened"];
 const PAGE = 200;
@@ -73,10 +73,10 @@ export async function renderAdmin(el, { me = account() } = {}) {
     el.innerHTML = `${adminHero("Staff accounts and the activity log.")}<div class="notice">Only the admin can open this page. The staff list and the activity log are kept by Lovable Cloud, whose table rules show them to the admin only.</div>`;
     return;
   }
-  const state = { staff: [], lastSignIn: new Map(), log: [], total: null, filters: {}, editing: "", caseIgnored: "" };
+  const state = { staff: [], lastSignIn: new Map(), mfa: null, log: [], total: null, filters: {}, editing: "", caseIgnored: "" };
   el.innerHTML = `${adminHero("Staff accounts and the activity log. Only you see this page: Lovable Cloud's table rules show the staff list and the log to the admin only, whichever app you use.")}
     <div class="card" id="staff-card"><div class="card-title">Staff</div>
-      <p class="muted small">Only emails on this list can create an account and use Nabat. Each person's name and role are recorded on every review they save. Removing someone stops their access at once; their reviews stay. Ask new staff to open Nabat and choose “Create your account” with the email you added.</p>
+      <p class="muted small">Only emails on this list can create an account and use Nabat. Each person's name and role are recorded on every review they save. Removing someone stops their access at once; their reviews stay. Ask new staff to open Nabat and choose “Create your account” with the email you added. Each person can turn on an authenticator app on their Your account page; if someone who has one loses their phone, use “Reset authenticator”.</p>
       <form class="staff-add" novalidate>
         <label>Email<input name="email" type="email" autocomplete="off" required maxlength="200" placeholder="name@example.com"></label>
         <label>Name<input name="full_name" autocomplete="off" required minlength="2" maxlength="80"></label>
@@ -111,18 +111,22 @@ export async function renderAdmin(el, { me = account() } = {}) {
         return `<tr data-email="${esc(s.email)}" class="editing"><td><input name="full_name" value="${esc(s.full_name)}" maxlength="80" aria-label="Name"></td>
           <td>${esc(s.email)}</td><td><select name="job_role" aria-label="Role">${roleOptions(s.job_role)}</select></td>
           <td><label class="chk"><input type="checkbox" name="is_admin"${s.is_admin ? " checked" : ""}> Admin</label></td>
-          <td>${s.active ? "Active" : "Removed"}</td><td colspan="2"></td>
+          <td>${s.active ? "Active" : "Removed"}</td><td colspan="3"></td>
           <td class="actions"><button type="button" class="primary" data-do="save">Save</button> <button type="button" class="btn" data-do="cancel">Cancel</button></td></tr>`;
       }
       return `<tr data-email="${esc(s.email)}"${s.active ? "" : ' class="removed"'}><td>${esc(s.full_name)}</td><td>${esc(s.email)}</td><td>${esc(s.job_role)}</td>
         <td>${s.is_admin ? "<b>Admin</b>" : "—"}</td><td>${s.active ? "Active" : "Removed"}</td>
         <td>${fmtTime(s.added_at)}<div class="muted small">by ${esc(s.added_by || "—")}</div></td><td>${last ? fmtTime(last) : '<span class="muted">never</span>'}</td>
+        <td>${!state.mfa ? '<span class="muted">—</span>' : state.mfa.get(s.email) ? "On" : '<span class="muted">Off</span>'}</td>
         <td class="actions"><button type="button" class="btn" data-do="edit">Change</button>
+          ${s.active && state.mfa?.get(s.email) ? `<button type="button" class="btn" data-do="mfa-reset">Reset authenticator</button>` : ""}
           ${s.active ? `<button type="button" class="btn danger" data-do="remove">Remove</button>` : `<button type="button" class="btn" data-do="readd">Add back</button>`}</td></tr>`;
     }).join("");
     $("#staff-list").innerHTML = state.staff.length
-      ? `<div class="table-wrap"><table class="t staff"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Admin</th><th>Status</th><th>Added</th><th>Last sign-in</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-         <p class="muted small">${state.staff.filter(s => s.active).length} active of ${state.staff.length} on the list.</p>`
+      ? `<div class="table-wrap"><table class="t staff"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Admin</th><th>Status</th><th>Added</th><th>Last sign-in</th><th>Authenticator</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+         <p class="muted small">${state.staff.filter(s => s.active).length} active of ${state.staff.length} on the list. ${state.mfa
+           ? `${state.staff.filter(s => s.active && state.mfa.get(s.email)).length} of the active staff have turned on an authenticator app. It's optional: each person turns it on or off on their Your account page.`
+           : "Who has turned on an authenticator app shows here once the Step 22 database update has run."}</p>`
       : `<p class="muted">Nobody is on the staff list yet.</p>`;
     const sel = $(".log-filters select[name=actor]"), cur = sel.value;
     sel.innerHTML = `<option value="">Everyone</option>` + state.staff.map(s => `<option value="${esc(s.email)}"${s.email === cur ? " selected" : ""}>${esc(s.full_name)} (${esc(s.email)})</option>`).join("");
@@ -135,6 +139,9 @@ export async function renderAdmin(el, { me = account() } = {}) {
         table(`activity_log?select=actor_email,at&action=eq.${encodeURIComponent("Signed in")}&order=at.desc&limit=2000`),
       ]);
       state.staff = staff || [];
+      // Who has turned on an authenticator app, from the Step 22 database function (admin only). Without it: unknown.
+      state.mfa = await table("rpc/nabat_authenticators", { method: "POST", body: {} })
+        .then(({ data }) => new Map((data || []).map(r => [String(r.email).toLowerCase(), r.set_up === true])), () => null);
       state.lastSignIn = new Map();
       for (const r of ins || []) if (!state.lastSignIn.has(r.actor_email)) state.lastSignIn.set(r.actor_email, r.at);
       drawStaff();
@@ -233,6 +240,15 @@ export async function renderAdmin(el, { me = account() } = {}) {
     }
     if (b.dataset.do === "remove") return change({ active: false }, `Remove ${s.full_name} (${email})? They can't sign in or use Nabat after this. Their reviews stay, and you can add them back later.`);
     if (b.dataset.do === "readd") return change({ active: true });
+    if (b.dataset.do === "mfa-reset") {
+      if (!confirm(`Reset the authenticator for ${s.full_name} (${email})? Their authenticator app is turned off and Nabat signs them out everywhere. They can then sign in with their password alone and turn it on again on their Your account page. Do this when someone has lost their phone.`)) return;
+      b.disabled = true;
+      try {
+        await table("rpc/nabat_reset_authenticator", { method: "POST", body: { p_email: email } });
+        showErr(staffErr, "");
+        await Promise.all([loadStaff(), loadLog()]);
+      } catch (ex) { showErr(staffErr, ex.message); b.disabled = false; }
+    }
   });
 
   const filtersForm = $(".log-filters");
@@ -284,4 +300,115 @@ function download(text, name) {
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---------- Your account: details and the optional authenticator app ----------
+// Every signed-in person sees their own details from the staff list here, and can turn an authenticator app on or
+// off. With one on, Nabat asks for its 6-digit code after the password each time they sign in. The QR code and key
+// show once, while setting up, and are never stored. onSession(session) keeps the sign-in service's new session after
+// a code is checked: useVerifiedSession, which in the Lovable app passes it on to the useSession given to connect().
+// Checks the code typed into form (its input "code", .signin-err and submit button), then calls done(session).
+// Submits on its own once six digits are typed or pasted. Used on the Your account page and by the sign-in code step (pages.js).
+export function wireCodeForm(form, check, done) {
+  const input = form.code, err = form.querySelector(".signin-err"), btn = form.querySelector("button[type=submit]");
+  const label = btn.textContent;
+  let busy = false;
+  input.addEventListener("input", () => {
+    if (!busy && /^\d{6}$/.test(input.value.replace(/\s+/g, ""))) form.requestSubmit();
+  });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true; err.hidden = true; btn.disabled = true; btn.textContent = "Checking…";
+    try {
+      const session = await check(input.value);
+      await done(session);
+    } catch (ex) {
+      err.hidden = false; err.textContent = ex.message;
+      btn.disabled = false; btn.textContent = label;
+      input.value = ""; input.focus();
+    }
+    busy = false;
+  });
+}
+
+const accountHero = `<header class="hero page-hero no-stats"><div class="hero-copy"><p class="hero-eyebrow">Your account · sign-in</p><h1 class="hero-title">Your account</h1><p class="hero-lead">Your details on Nabat's staff list, and how you sign in.</p></div><div class="hero-art" aria-hidden="true"><span class="hero-glow"></span><span class="glass-stack files"><i></i><i></i><i></i></span></div></header>`;
+const keyGroups = k => String(k).replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+const onDate = v => (v && !isNaN(new Date(v)) ? fmtTime(v).slice(0, 10) : "");
+
+export async function renderAccount(el, { me = account(), onSession = useVerifiedSession, toast } = {}) {
+  if (!me) {
+    el.innerHTML = `${accountHero}<div class="notice">Sign in with your staff account to see this page.</div>`;
+    return;
+  }
+  el.innerHTML = `${accountHero}
+    <div class="card"><div class="card-title">Your details</div>
+      <dl class="acc-dl"><dt>Name</dt><dd>${esc(me.full_name)}</dd><dt>Work email</dt><dd>${esc(me.email)}</dd>
+        <dt>Role</dt><dd>${esc(me.job_role)}</dd><dt>Admin</dt><dd>${me.is_admin ? "Yes" : "No"}</dd></dl>
+      <p class="muted small">The admin keeps these on the staff list, and every review you save records them. If something is wrong, ask the admin.</p></div>
+    <div class="card mfa-panel" id="mfa-panel" aria-live="polite"><div class="card-title">Authenticator app</div><div class="mfa-body"><p class="muted">Checking…</p></div></div>`;
+  const body = el.querySelector(".mfa-body");
+  const say = (m, kind) => (toast ? toast(m, kind) : null);
+  const failed = m => {
+    body.innerHTML = `<div class="signin-err" role="alert">${esc(m)}</div><p><button type="button" class="btn" data-do="mfa-load">Try again</button></p>`;
+  };
+
+  const show = async () => {
+    body.innerHTML = `<p class="muted">Checking…</p>`;
+    let st;
+    try { st = await authenticatorStatus(); } catch (e) { return failed(e.message); }
+    body.innerHTML = st.on
+      ? `<p class="mfa-state"><span class="tag mfa-on">On</span>${onDate(st.since) ? ` since ${esc(onDate(st.since))}` : ""}. Each time you sign in, Nabat asks for your password and then a <span class="nb">6-digit</span> code from your authenticator app.</p>
+         <p class="muted small">Moving to a new phone? Turn it off here, then set it up again on the new phone. Lost your phone? Ask the admin to reset your authenticator.</p>
+         <p><button type="button" class="btn danger" data-do="mfa-off" data-id="${esc(st.factorId)}">Turn off</button></p>`
+      : `<p class="mfa-state"><span class="tag">Off</span> You sign in with your password only.</p>
+         <p class="muted small">It's optional. Turn on an authenticator app on your phone (for example Google Authenticator, Microsoft Authenticator or 1Password), and Nabat also asks for a <span class="nb">6-digit</span> code from it each time you sign in, so your password alone isn't enough to get in. You can turn it off here at any time.</p>
+         <p><button type="button" class="btn primary" data-do="mfa-start">Set up an authenticator app</button></p>`;
+  };
+
+  const setup = async () => {
+    body.innerHTML = `<p class="muted">Starting…</p>`;
+    let su;
+    try { su = await startEnrolment(); } catch (e) { return failed(e.message); }
+    body.innerHTML = `<ol class="mfa-steps">
+        <li>On your phone, open an authenticator app (for example Google Authenticator, Microsoft Authenticator or 1Password) and choose to add an account.</li>
+        <li>Scan this QR code with the app.
+          <span class="mfa-qr" hidden><img alt="QR code that adds your Nabat account (${esc(me.email)}) to an authenticator app" width="176" height="176"></span>
+          <span class="mfa-alt">Can't scan it? Type this key in the app instead: <code class="mfa-key">${esc(keyGroups(su.secret))}</code></span>
+          <a class="mfa-open" hidden>On this phone? Add Nabat to your authenticator app</a></li>
+        <li>Type the <span class="nb">6-digit</span> code the app shows for Nabat, to check it works.</li>
+      </ol>
+      <form class="mfa-form" novalidate>
+        <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required spellcheck="false"></label>
+        <div class="signin-err" role="alert" hidden></div>
+        <div class="mfa-actions"><button type="submit" class="primary">Turn on</button><button type="button" class="btn" data-do="mfa-cancel">Cancel</button></div>
+      </form>`;
+    // Set as properties, not HTML: the picture is the sign-in service's own data: address, the link its otpauth: address.
+    if (su.qr) { body.querySelector(".mfa-qr img").src = su.qr; body.querySelector(".mfa-qr").hidden = false; }
+    if (/^otpauth:\/\//.test(su.uri)) { const a = body.querySelector(".mfa-open"); a.href = su.uri; a.hidden = false; }
+    const form = body.querySelector("form");
+    form.code.focus({ preventScroll: true });
+    wireCodeForm(form, code => checkCode(null, su.factorId, code), async session => {
+      await onSession(session);
+      say("Your authenticator app is on. Nabat asks for its code the next time you sign in.");
+      await show();
+    });
+  };
+
+  el.querySelector("#mfa-panel").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-do]");
+    if (!b) return;
+    if (b.dataset.do === "mfa-load" || b.dataset.do === "mfa-cancel") return show();   // an unfinished setup is removed next time
+    if (b.dataset.do === "mfa-start") return setup();
+    if (b.dataset.do === "mfa-off") {
+      if (!confirm("Turn off your authenticator app? From then on your password alone signs you in to Nabat. You can turn it on again here.")) return;
+      b.disabled = true;
+      try {
+        await turnOffAuthenticator(null, b.dataset.id);
+        say("Your authenticator app is off. Your password alone signs you in now. You can also remove Nabat from the app on your phone.");
+        await show();
+      } catch (ex) { b.disabled = false; failed(ex.message); }
+    }
+  });
+  await show();
 }

@@ -2,8 +2,8 @@
 import { DB, FILES, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, fileUrl } from "./data.js";
 import { checkInBrowser, browserSession, clearBrowserSession, accountsSettings, account, checkAccount, signIn, signUp, sendPasswordReset,
   takeLinkFromAddress, setNewPassword, accessToken, signOutAccount, MIN_PASSWORD,
-  reopenedAfterLeaving, endOldSavedSession, rememberSignIn, otherTabSignedIn } from "./auth.js";
-import { renderAdmin, logCaseOpened } from "./accounts.js";
+  reopenedAfterLeaving, endOldSavedSession, rememberSignIn, otherTabSignedIn, pendingSignIn, useVerifiedSession } from "./auth.js";
+import { renderAdmin, renderAccount, logCaseOpened } from "./accounts.js";
 import { mountStaffCheck, latestCheck, OUTCOMES } from "./checks.js";
 import { esc, findIds } from "./util.js";
 import { allPrechecks, precheckById, CATEGORY, LANES, ROLES, REF, SECTOR_MAP } from "./rules.js";
@@ -253,7 +253,7 @@ function aboutPage() {
       <li>Wording help: ${wordingHelp().on ? `on (Gemini, ${esc(wordingHelp().model)}). Only when Nabat doesn't recognise a question's wording, ${wordingHelp().via === "hosted" ? "the Lovable app's server (which holds the key)" : "the local server"} sends <b>the question alone</b> to Google, and Gemini picks which of Nabat's own question types it is. The chat shows “Read as …” and the answer still comes from the files.${wordingHelp().write ? ` When the rules have answered, Gemini may also put the answer's facts into a sentence (shown as “Written by Gemini from the facts below”). It is sent the question and those facts only: IDs, categories, numbers and dates, never a name, a contact detail, a licence number or free text. Nabat checks every ID, number, date, country and listed value in the sentence against the facts and blocks decision words; if anything doesn't match, the sentence isn't shown.` : ""}${hasJob("plan") ? ` Several questions in one, or “the second one” after a list: Gemini splits the question into Nabat's own question types, and only IDs from the question or the last answer are allowed.` : ""}${hasJob("policy") ? ` Policy questions: Gemini is sent the passages Nabat's search found and answers in sentences that each quote a passage; Nabat checks every quote word for word and every number, country and decision word against it.` : ""}${hasJob("brief") ? ` Case brief (case page): Gemini is sent the precheck items' titles, categories and owners, never evidence values.` : ""}${hasJob("draft") ? ` Applicant drafts: Gemini words the items the applicant can act on, in English or Arabic, with placeholders for every name; Nabat checks it, fills the name in on screen and adds its own last paragraph. Every draft is unsent: staff review and send it.` : ""}${hasJob("describe") ? ` Second look (case page): Gemini is sent the company's business description, its declared sectors and countries, and the industry list, and may only point at words in the description; Nabat checks each quote and writes every sentence shown, as a suggestion that isn't counted in the worklist or the metrics. The description is the one piece of free text sent.` : ""} On Google's free tier, what is sent may be used to improve Google's products.` : "off. Locally it needs a Gemini key (python3 website/server.py --set-gemini-key); on the GitHub site, the wording-help route in the published Lovable app."}</li>
       ${REVIEWS.store === "shared"
         ? (ACCOUNTS
-          ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Only signed-in staff on the admin's staff list can read or add them: the table's own rules check every request, whichever app sends it. Each review records the person's name, role and email from the staff list. The data files themselves (CSV and PDF) stay public at their direct addresses on the GitHub site.</li>`
+          ? `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Only signed-in staff on the admin's staff list can read or add them: the table's own rules check every request, whichever app sends it. Each review records the person's name, role and email from the staff list. Each person can also turn on an authenticator app on their Your account page: Nabat then asks for a 6-digit code from their phone after the password, and the table rules refuse that account a password-only sign-in. If someone loses their phone, the admin can reset their authenticator on the Admin page. The data files themselves (CSV and PDF) stay public at their direct addresses on the GitHub site.</li>`
           : `<li>Reviews are kept in the shared Lovable Cloud table, so saving them needs an internet connection. Anyone who has the app's address can read and add reviews: the sign-in page is a front door, not a lock on the table.</li>`)
         : `<li>Review saving needs the local server (Start Nabat.command on a Mac, Start Nabat.bat on Windows). Static hosting can show reviews but not save them. Reviews are saved on this computer; Sync with GitHub.command shares them with colleagues.</li>`}</ul>
     <p>Reviews: <b>${esc(reviewState().long)}</b></p></div>
@@ -300,6 +300,7 @@ function showPage(seg, params, fresh) {
   if (seg[0] === "evidence") return evidencePage();
   if (seg[0] === "about") return aboutPage();
   if (seg[0] === "admin") return renderAdmin(main());
+  if (seg[0] === "account") return renderAccount(main(), { toast });
   main().innerHTML = `<p>Page not found. <a href="#/">Back to Files</a></p>`;
 }
 
@@ -432,10 +433,10 @@ function showAccountSignIn({ mode = "signin", notice = "", ok = "" } = {}) {
     if (password2 !== undefined && password !== password2) return fail("The two passwords don't match.");
     err.hidden = true; btn.disabled = true; btn.textContent = BUSY[mode];
     try {
-      if (mode === "signin") return await enterApp(await signIn(email, password));
+      if (mode === "signin") { await signIn(email, password); return await finishSignIn(); }
       if (mode === "signup") {
         const r = await signUp(email, password);
-        if (r.signedIn) return await enterApp(r.signedIn);
+        if (r.signedIn) return await finishSignIn();
         return showAccountSignIn({ ok: `Almost done: open the link Lovable Cloud sent to ${email} to confirm your email, then sign in here. If it isn't in your inbox, look in spam.` });
       }
       if (mode === "reset") {
@@ -450,6 +451,19 @@ function showAccountSignIn({ mode = "signin", notice = "", ok = "" } = {}) {
       fail(ex.message);
       if (form.password) form.password.select();
     }
+  });
+}
+
+// After the password (or an emailed link): the authenticator code, set up the first time (pages.js showAuthenticator,
+// shared with the Lovable app). Only then is the person signed in; "then" replaces going into the app (a new password).
+async function finishSignIn({ message = "", then } = {}) {
+  const done = () => (then ? then() : enterApp(account(), message));
+  if (account()) return done();
+  await P.showAuthenticator(landingSlot(), {
+    getToken: accessToken,
+    email: pendingSignIn() || "",
+    onVerified: async session => { await useVerifiedSession(session); return done(); },
+    onCancel: async () => { await signOutAccount(null, "local"); showAccountSignIn(); },
   });
 }
 
@@ -504,8 +518,9 @@ async function startWithAccounts(reopened) {
   // The server's sign-in ends too, unless another open Nabat tab is still signed in (they share it).
   if (!account() && SERVER.ok && SERVER.signedIn && !(await otherTabSignedIn())) await serverLogout();
   if (link?.error) return showAccountSignIn({ notice: link.error });
-  if (link?.type === "recovery") return showAccountSignIn({ mode: "newpw" });
-  if (!account()) return showAccountSignIn();
+  if (link?.type === "recovery") return finishSignIn({ then: () => showAccountSignIn({ mode: "newpw" }) });
+  if (link) return finishSignIn({ message: "Your email is confirmed. Welcome to Nabat." });
+  if (!account()) return pendingSignIn() ? finishSignIn() : showAccountSignIn();   // a refresh during the code step resumes it
   let me;
   try { me = await checkAccount(); }                      // still on the staff list? (name, role or admin may have changed)
   catch (e) { return showAccountSignIn({ notice: e.message }); }
@@ -513,7 +528,7 @@ async function startWithAccounts(reopened) {
     try { await serverLogin(null, null, await accessToken()); }
     catch (e) { await signOutAccount(); return showAccountSignIn({ notice: e.message }); }
   }
-  await openApp(me, link ? "Your email is confirmed. Welcome to Nabat." : "");
+  await openApp(me);
 }
 
 // What the sidebar and About page say about saving reviews.
@@ -535,6 +550,7 @@ async function openApp(user, message = "") {
   $("#who-name").title = me ? `${me.email} · ${me.job_role}${me.is_admin ? " · admin" : ""}` : "";
   $("#who").hidden = false;
   $("#nav-admin").hidden = !me?.is_admin;
+  $("#nav-account").hidden = !me;
   R.setReviewer(me);
   try {
     setReviewServer(SERVER);

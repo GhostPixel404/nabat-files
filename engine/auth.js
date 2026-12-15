@@ -134,9 +134,10 @@ export async function accountsSettings() {
 }
 
 // The Lovable app signs in with its own Cloud client and passes its session here, so the engine's Admin page and
-// activity log use the same account. getToken returns the current access token (or null).
-export function connect({ url, key, getToken, me } = {}) {
-  lovable = { url: String(url || "").replace(/\/+$/, ""), key: String(key || ""), getToken };
+// activity log use the same account. getToken returns the current access token (or null); useSession(session), if
+// given, hands the Lovable client the new session after an authenticator code is checked on the Your account page.
+export function connect({ url, key, getToken, me, useSession } = {}) {
+  lovable = { url: String(url || "").replace(/\/+$/, ""), key: String(key || ""), getToken, useSession };
   if (me) saveSession({ ...(readSession() || {}), me: tidyMe(me), email: tidyMe(me).email, until: Date.now() + SESSION_HOURS * 3600e3 });
 }
 
@@ -147,11 +148,23 @@ function readSession() {
 function saveSession(s) { tab()?.setItem(SESSION_KEY, JSON.stringify(s)); }
 export function forgetAccount() { tab()?.removeItem(SESSION_KEY); }
 
-// The signed-in staff member ({ email, full_name, job_role, is_admin }), or null.
+// Whether a saved session has finished signing in: the password, plus the authenticator code for someone who has
+// turned an authenticator app on. (A session saved by an earlier version, without "ready", counts if it passed a code.)
+const isReady = s => (typeof s.ready === "boolean" ? s.ready : s.level === "aal2");
+
+// The signed-in staff member ({ email, full_name, job_role, is_admin }), or null. Someone who has turned on an
+// authenticator app is signed in only after its code: until then the sign-in is waiting (pendingSignIn).
 export function account() {
   const s = readSession();
   if (!s?.me) return null;
-  return lovable || s.until > Date.now() ? s.me : null;     // in the Lovable app, its own session decides
+  if (lovable) return s.me;                                 // in the Lovable app, its own session decides
+  return s.until > Date.now() && isReady(s) ? s.me : null;
+}
+
+// The email of a sign-in that has passed the password and still needs the authenticator code, or null.
+export function pendingSignIn() {
+  const s = readSession();
+  return !lovable && s?.access_token && s.until > Date.now() && !isReady(s) ? s.email : null;
 }
 
 async function cloudCall(path, { method = "GET", body, token, headers = {} } = {}) {
@@ -209,11 +222,16 @@ async function readMe(token, email) {
   return tidyMe(me);
 }
 
+// Saves the session after the password (or an emailed link). The staff list is read first, so someone the admin removed
+// is turned away before being asked for a code. Someone with an authenticator app turned on is signed in only after
+// its code (useVerifiedSession); everyone else is signed in now.
 async function startSession(t) {
   const email = String(t.user?.email || "").toLowerCase();
   const me = await readMe(t.access_token, email);
+  const level = sessionLevel(t.access_token);
+  const ready = level === "aal2" || !(await verifiedAuthenticator(t.access_token).catch(() => true));
   saveSession({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + (Number(t.expires_in) || 3600) * 1000,
-    email, me, until: Date.now() + SESSION_HOURS * 3600e3 });
+    email, me, level, ready, until: Date.now() + SESSION_HOURS * 3600e3 });
   return me;
 }
 
@@ -281,7 +299,8 @@ export async function accessToken() {
   if (s.expires_at - Date.now() > 60e3) return s.access_token;
   try {
     const t = await cloudCall("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: s.refresh_token } });
-    saveSession({ ...s, access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + (Number(t.expires_in) || 3600) * 1000 });
+    saveSession({ ...s, access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + (Number(t.expires_in) || 3600) * 1000,
+      level: sessionLevel(t.access_token) });
     return t.access_token;
   } catch (e) {
     if (e.status && e.status < 500) forgetAccount();   // the session was ended or revoked
@@ -310,4 +329,122 @@ export async function checkAccount() {
     if (/staff list/.test(e.message)) await signOutAccount();
     throw e;
   }
+}
+
+// ---------- Authenticator app (optional second sign-in step) ----------
+// Each person may turn on an authenticator app on their phone (Google Authenticator, Microsoft Authenticator,
+// 1Password and the like; the codes are TOTP) from the Your account page. From then on they sign in with their password
+// and a 6-digit code; without one, the password is enough. Lovable Cloud's sign-in service keeps the app's secret and
+// checks each code: the browser shows the setup QR code once and never stores the secret. A session that has passed
+// the code is level "aal2"; from Step 22 the database rules refuse a password-only session for anyone who has turned
+// an authenticator on (Lovable/step22_authenticator). The Lovable app uses these functions too, with its own session.
+
+// The session's level from its access token: "aal2" after the authenticator code, otherwise "aal1". Only read here;
+// the sign-in service and the database check the token itself.
+export function sessionLevel(token) {
+  try {
+    const part = String(token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).aal === "aal2" ? "aal2" : "aal1";
+  } catch {
+    return "aal1";
+  }
+}
+
+const tokenFor = async token => token || (await accessToken());
+
+// The person's authenticator app ({ id, created_at }) if they have turned one on, otherwise null.
+async function verifiedAuthenticator(token) {
+  let user;
+  try { user = await cloudCall("/auth/v1/user", { token }); }
+  catch (e) { throw new Error(codeProblem(e)); }
+  const f = (user?.factors || []).find(x => x.factor_type === "totp" && x.status === "verified");
+  return f ? { id: f.id, created_at: f.created_at || "" } : null;
+}
+
+// What the sign-in still needs: null when nothing (no authenticator app turned on, or the code already passed);
+// { step: "verify", factorId } when the person must type the code from their authenticator app.
+export async function authenticatorStep(token) {
+  token = await tokenFor(token);
+  if (!token) throw new Error("Your sign-in has ended. Sign in again.");
+  if (sessionLevel(token) === "aal2") return null;
+  const f = await verifiedAuthenticator(token);
+  return f ? { step: "verify", factorId: f.id } : null;
+}
+
+// For the Your account page: { on, factorId, since } (since: when it was turned on, an ISO time or "").
+export async function authenticatorStatus(token) {
+  token = await tokenFor(token);
+  if (!token) throw new Error("Your sign-in has ended. Sign in again.");
+  const f = await verifiedAuthenticator(token);
+  return f ? { on: true, factorId: f.id, since: f.created_at } : { on: false, factorId: "", since: "" };
+}
+
+// Turns the person's authenticator app off; from then on the password alone signs them in. The sign-in service
+// allows this only to a session that passed the code.
+export async function turnOffAuthenticator(token, factorId) {
+  token = await tokenFor(token);
+  try { await cloudCall(`/auth/v1/factors/${encodeURIComponent(factorId)}`, { method: "DELETE", token }); }
+  catch (e) { throw new Error(codeProblem(e)); }
+}
+
+// Starts setting up an authenticator app: { factorId, qr (an SVG picture as a data: address), secret, uri }.
+// A setup that was started earlier and never finished is removed first, so starting again always works.
+export async function startEnrolment(token) {
+  token = await tokenFor(token);
+  try {
+    const user = await cloudCall("/auth/v1/user", { token });
+    for (const f of user?.factors || []) {
+      if (f.status !== "verified") await cloudCall(`/auth/v1/factors/${encodeURIComponent(f.id)}`, { method: "DELETE", token }).catch(() => {});
+    }
+    const r = await cloudCall("/auth/v1/factors", { method: "POST", token,
+      body: { factor_type: "totp", issuer: "Nabat", friendly_name: `Nabat ${new Date().toISOString().slice(0, 16).replace("T", " ")}` } });
+    const qr = String(r?.totp?.qr_code || "");
+    return { factorId: r.id, qr: /^data:image\/svg\+xml[;,]/.test(qr) ? qr : "", secret: String(r?.totp?.secret || ""), uri: String(r?.totp?.uri || "") };
+  } catch (e) {
+    throw new Error(codeProblem(e));
+  }
+}
+
+// Checks a 6-digit code. Returns the sign-in service's new session (access_token at level aal2, refresh_token,
+// expires_in, user); the caller keeps it (useVerifiedSession here, or the Lovable app's own client).
+export async function checkCode(token, factorId, code) {
+  token = await tokenFor(token);
+  code = String(code || "").replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(code)) throw new Error("Type the 6-digit code your authenticator app shows.");
+  try {
+    const c = await cloudCall(`/auth/v1/factors/${encodeURIComponent(factorId)}/challenge`, { method: "POST", token, body: {} });
+    return await cloudCall(`/auth/v1/factors/${encodeURIComponent(factorId)}/verify`, { method: "POST", token, body: { challenge_id: c.id, code } });
+  } catch (e) {
+    await new Promise(r => setTimeout(r, 500));
+    throw new Error(codeProblem(e));
+  }
+}
+
+// Keeps the session the code check returned (t), or, with no t, notes that no code was needed after all: from now on
+// this tab is signed in.
+export async function useVerifiedSession(t) {
+  if (lovable) {                                            // the Lovable app's own client keeps its session
+    if (t?.access_token && typeof lovable.useSession === "function") await lovable.useSession(t);
+    return;
+  }
+  const s = readSession();
+  if (!s?.access_token) throw new Error("Your sign-in has ended. Sign in again.");
+  saveSession(t?.access_token
+    ? { ...s, access_token: t.access_token, refresh_token: t.refresh_token || s.refresh_token,
+        expires_at: Date.now() + (Number(t.expires_in) || 3600) * 1000, level: sessionLevel(t.access_token), ready: true }
+    : { ...s, ready: true });
+}
+
+// Plain-language messages for the authenticator steps.
+function codeProblem(e) {
+  const m = String(e.message || ""), c = String(e.code || "");
+  if (/couldn't reach/i.test(m)) return m;
+  if (e.status === 429 || /rate limit|too many requests/i.test(m)) return "Too many attempts. Wait a few minutes, then try again.";
+  if (c === "mfa_verification_failed" || /invalid (totp )?code|verification failed/i.test(m)) return "That code didn't work. Codes change every 30 seconds: type the one your app shows now.";
+  if (c === "mfa_challenge_expired" || /challenge.*expired/i.test(m)) return "That took too long. Type the code your app shows now.";
+  if (/enroll.*(disabled|not enabled)|mfa.*(disabled|not enabled)/i.test(m) || /not_enabled/.test(c)) return "Lovable Cloud isn't set up for authenticator apps yet. Ask the admin.";
+  if (c === "too_many_enrolled_mfa_factors" || /too many.*factors/i.test(m)) return "This account has too many unfinished authenticator setups. Ask the admin to reset your authenticator.";
+  if (c === "insufficient_aal" || /aal2/i.test(m)) return "To change your authenticator app, sign out, sign in again with your code, then try again.";
+  if (e.status === 401 || e.status === 403 || /jwt|session/i.test(m)) return "Your sign-in has ended. Sign in again.";
+  return `The sign-in service refused the request: ${m}`;
 }
