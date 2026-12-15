@@ -11,7 +11,7 @@ import { statsAnswer } from "./chat.js";
 import { docCatchCard, slaEstimateCard } from "./evidence.js";
 import { latestCheck, OUTCOMES } from "./checks.js";
 import * as R from "./render.js";
-import { authenticatorStep, checkCode } from "./auth.js";
+import { authenticatorStep, checkCode, useCloud } from "./auth.js";
 import { wireCodeForm } from "./accounts.js";
 
 const LOGO = new URL("../img/logo.svg", import.meta.url).href;
@@ -450,13 +450,15 @@ export function wireLanding(wrap) {
 // app alike, for someone who has turned on an authenticator app (on the Your account page): they type its current
 // 6-digit code. getToken() returns the session's access token; onVerified(session) receives the sign-in service's new
 // session once a code is right (null when no code is needed: no authenticator app, or the code already passed);
-// onCancel() signs out and goes back to the sign-in screen.
+// onCancel() signs out and goes back to the sign-in screen. The Lovable app also passes url and key (the Cloud's
+// address and publishable key), because this step runs before it connects to the engine.
 const SIGNIN_FOOT = `<p class="signin-note">Internal tool for staff. Ghaf Bank is a fictional teaching bank and every record is synthetic.</p>`;
 const CODE_FIELD = `<label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required spellcheck="false"></label>
   <div class="signin-err" role="alert" hidden></div>`;
 const CANCEL = `<p class="signin-links"><button type="button" class="linkbtn" data-cancel>Use a different account</button></p>`;
 
-export async function showAuthenticator(slot, { getToken, email = "", onVerified, onCancel } = {}) {
+export async function showAuthenticator(slot, { getToken, email = "", url, key, onVerified, onCancel } = {}) {
+  if (url && key) useCloud({ url, key });
   const card = body => `<form class="signin-card mfa-card" novalidate><img src="${LOGO}" width="56" height="56" alt="">${body}${SIGNIN_FOOT}</form>`;
   const wireCancel = () => slot.querySelector("[data-cancel]")?.addEventListener("click", () => onCancel?.());
   slot.innerHTML = card(`<div><h2>One more step</h2><p class="muted">Checking your account…</p></div>`);

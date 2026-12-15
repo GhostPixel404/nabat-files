@@ -133,6 +133,13 @@ export async function accountsSettings() {
   return cloud;
 }
 
+// The Lovable app's authenticator code step runs before connect() (below), where the engine can't find the Cloud's
+// settings file, so the app passes the Cloud's address and publishable key here first. Signs no one in.
+export function useCloud({ url, key } = {}) {
+  url = String(url || "").trim().replace(/\/+$/, ""); key = String(key || "").trim();
+  if (!lovable && /^https?:\/\/[^/\s]+$/.test(url) && key) cloud = { url, key };
+}
+
 // The Lovable app signs in with its own Cloud client and passes its session here, so the engine's Admin page and
 // activity log use the same account. getToken returns the current access token (or null); useSession(session), if
 // given, hands the Lovable client the new session after an authenticator code is checked on the Your account page.
