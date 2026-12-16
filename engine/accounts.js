@@ -5,7 +5,7 @@
 // not this code, decide who may see or change what: only the admin can read the log or change the staff list.
 import { esc } from "./util.js";
 import { ROLES } from "./rules.js";
-import { account, accountsSettings, accessToken, authenticatorStatus, startEnrolment, checkCode, turnOffAuthenticator, useVerifiedSession } from "./auth.js";
+import { account, accountsSettings, accessToken, authenticatorStatus, startEnrolment, checkCode, turnOffAuthenticator, useVerifiedSession, isDemoAccount } from "./auth.js";
 
 export const ACTIONS = ["Signed in", "Account created", "Review saved", "Staff added", "Staff changed", "Staff removed", "Case opened"];
 const PAGE = 200;
@@ -353,6 +353,12 @@ export async function renderAccount(el, { me = account(), onSession = useVerifie
     body.innerHTML = `<div class="signin-err" role="alert">${esc(m)}</div><p><button type="button" class="btn" data-do="mfa-load">Try again</button></p>`;
   };
 
+  // The shared demo account (GitHub site, demo day): anyone may use it, so no one may tie it to their own phone.
+  if (await isDemoAccount(me.email)) {
+    body.innerHTML = `<p class="mfa-state"><span class="tag">Off</span> This is the shared demo account.</p>
+      <p class="muted small">Everyone at the demo signs in to it with the same button, so an authenticator app can't be turned on here.</p>`;
+    return;
+  }
   const show = async () => {
     body.innerHTML = `<p class="muted">Checking…</p>`;
     let st;

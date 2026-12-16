@@ -2,7 +2,7 @@
 import { DB, FILES, REVIEWS, loadAll, serverStatus, saveReview, setReviewServer, serverLogin, serverLogout, fileUrl } from "./data.js";
 import { checkInBrowser, browserSession, clearBrowserSession, accountsSettings, account, checkAccount, signIn, signUp, sendPasswordReset,
   takeLinkFromAddress, setNewPassword, accessToken, signOutAccount, MIN_PASSWORD,
-  reopenedAfterLeaving, endOldSavedSession, rememberSignIn, otherTabSignedIn, pendingSignIn, useVerifiedSession } from "./auth.js";
+  reopenedAfterLeaving, endOldSavedSession, rememberSignIn, otherTabSignedIn, pendingSignIn, useVerifiedSession, demoLogin } from "./auth.js";
 import { renderAdmin, renderAccount, logCaseOpened } from "./accounts.js";
 import { mountStaffCheck, latestCheck, OUTCOMES } from "./checks.js";
 import { esc, findIds } from "./util.js";
@@ -424,6 +424,7 @@ function showAccountSignIn({ mode = "signin", notice = "", ok = "" } = {}) {
   });
   const fail = m => { err.hidden = false; err.textContent = m; btn.disabled = false; btn.textContent = btn.dataset.label; };
   btn.dataset.label = btn.textContent;
+  if (mode === "signin") offerDemo(form);
   form.addEventListener("submit", async e => {
     e.preventDefault();
     form.querySelectorAll(".signin-ok, .signin-err").forEach(x => { if (x !== err) x.remove(); });   // earlier messages
@@ -451,6 +452,36 @@ function showAccountSignIn({ mode = "signin", notice = "", ok = "" } = {}) {
       fail(ex.message);
       if (form.password) form.password.select();
     }
+  });
+}
+
+// Demo day (the GitHub site only): a button that types the shared guest account's email and password into the form
+// and signs in, the same way a person would. It appears only when the site has a filled-in demo_login.json (auth.js).
+async function offerDemo(form) {
+  const d = await demoLogin();
+  if (!d || !form.isConnected || form.querySelector(".signin-demo")) return;
+  const box = document.createElement("div");
+  box.className = "signin-demo";
+  box.innerHTML = `<p class="signin-or"><span>or</span></p>
+    <button type="button" class="btn signin-demo-btn">Sign in as demo guest</button>
+    <p class="signin-help">Fills in the shared demo account for you. Staff checks saved with it can be seen by everyone using Nabat.</p>`;
+  form.querySelector(".signin-links").after(box);
+  const go = box.querySelector("button");
+  go.addEventListener("click", async () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const type = async (input, text) => {
+      input.focus({ preventScroll: true });
+      if (quick) { input.value = text; return; }
+      input.value = "";
+      for (const ch of text) { input.value += ch; await new Promise(r => setTimeout(r, 24)); }
+    };
+    form.querySelectorAll(".signin-ok, .signin-err:not([hidden])").forEach(x => (x.hidden = true));
+    await type(form.email, d.email);
+    await type(form.password, d.password);
+    go.disabled = false;
+    form.requestSubmit();
   });
 }
 

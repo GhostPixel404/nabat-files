@@ -218,6 +218,32 @@ function signInProblem(e, what) {
 
 const emailOk = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 export const MIN_PASSWORD = 8;
+
+// ---------- Demo sign-in (the GitHub site, for demo day) ----------
+// The GitHub site can offer a "Sign in as demo guest" button for one shared guest account. Its email and password are
+// in demo_login.json next to index.html, which only the GitHub build has (from Lovable/demo_login.json, copied by
+// Lovable/build_upload_folder.py). That file is public: anyone can read it. So the account must be an ordinary staff
+// account (not an admin) with a password used nowhere else, and it should be removed from the staff list after the demo.
+// No file, or an empty one: no button. The local app and the Lovable app have no such file.
+const DEMO_URL = new URL("../demo_login.json", import.meta.url).href;
+let demo;
+export function demoLogin() {
+  demo ??= (async () => {
+    try {
+      const res = await fetch(DEMO_URL, { cache: "no-store" });
+      if (!res.ok) return null;
+      const d = await res.json();
+      const email = String(d?.email || "").trim().toLowerCase(), password = String(d?.password || "");
+      return emailOk(email) && password ? { email, password } : null;
+    } catch { return null; }
+  })();
+  return demo;
+}
+// Whether this email is the shared demo account (its Your account page doesn't offer an authenticator app).
+export async function isDemoAccount(email) {
+  const d = await demoLogin();
+  return !!d && d.email === String(email || "").trim().toLowerCase();
+}
 // Where the emailed links (confirm the account, reset the password) bring the person back to: this page.
 const backHere = () => encodeURIComponent(location.origin + location.pathname);
 
